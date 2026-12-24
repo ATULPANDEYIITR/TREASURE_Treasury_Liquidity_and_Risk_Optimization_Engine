@@ -2,7 +2,7 @@
 
 ## Current state
 
-The application is published on the default branch `main`. The feature commit is `b8dd5f88d51741c7e8190917642a7839377143ac`, the prior status update is `483d6c702e7b26bbf0218a6f9d220b560c638838`, and the CI concurrency correction is `0489840d4718921df77610aa25886d145f6437e3`. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
+The application is published on the default branch `main`. The feature commit is `b8dd5f88d51741c7e8190917642a7839377143ac`, the application/documentation CI run commit is `483d6c702e7b26bbf0218a6f9d220b560c638838`, the CI concurrency correction is `0489840d4718921df77610aa25886d145f6437e3`, and the latest status-log commit before this update is `9cbb2ee4f3d606b9c8434d16fdb2a3e72262de35`. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
 
 ## Completed
 
@@ -22,10 +22,10 @@ The application is published on the default branch `main`. The feature commit is
 
 ## CI state
 
-- Run `51501555290` for the feature commit was cancelled after a subsequent push superseded its original branch-wide concurrency group. All three jobs were cancelled before reporting a test result.
-- Run `51501736923` for the status-log commit was queued with Python 3.11, 3.12, and 3.13 jobs queued at the last check.
-- Run `51501931982` for the CI concurrency fix was queued with Python 3.11, 3.12, and 3.13 jobs queued at the last check.
-- The concurrency policy is now per-commit with `cancel-in-progress: false`; no test failure has been reported. Hosted CI must remain marked pending until GitHub reports completed job conclusions.
+- Run `51501555290` for the initial feature commit was cancelled after a subsequent push superseded its original branch-wide concurrency group. All three jobs were cancelled before reporting a test result.
+- Run `51501736923` completed successfully. GitHub reported **Python 3.11, Python 3.12, and Python 3.13 all successful**, including checkout, environment setup, compile, and the full unittest suite. This run used the same application/test source; later commits change CI concurrency and progress documentation only.
+- Run `51501931982` for the CI concurrency correction and run `51502024519` for the subsequent status update were still queued at the most recent check. Their final conclusions remain pending.
+- CI now uses a unique group per commit, `cancel-in-progress: false`, and a 15-minute per-job timeout. Do not treat the latest commit as fully green until its own run reports success.
 
 ## Decisions
 
@@ -39,7 +39,7 @@ The application is published on the default branch `main`. The feature commit is
 
 ## Pending / blocked
 
-- Verify the newest GitHub Actions run after hosted runners begin processing the queued jobs; fix any genuine failure without weakening tests.
+- Verify the most recent hosted CI run after the commit-specific queue begins processing; fix any genuine failure without weakening tests.
 - A fresh `git clone` could not be completed from the execution environment because outbound DNS/network access to `github.com` is unavailable. Remote repository files, tree, commit, and backup ref were verified through GitHub.
 - No release tag was created because the available GitHub connector exposes no tag-creation action.
 - No managed deployment was configured because no Vercel teams/projects or other deployment target/credentials were available. The built-in server should not be exposed publicly without authentication, TLS, rate limiting, and operational controls.
@@ -47,6 +47,6 @@ The application is published on the default branch `main`. The feature commit is
 
 ## Next steps
 
-1. Inspect queued hosted CI run `51501931982` and record its final matrix result.
-2. Perform fresh clone-based verification where outbound GitHub network access is available.
+1. Inspect the latest GitHub Actions run for the most recent `main` commit and record its final matrix result.
+2. Perform fresh clone-based README verification where outbound GitHub network access is available.
 3. Create a release tag and deploy only after a supported tag/deployment path, approved target, and required credentials exist.
