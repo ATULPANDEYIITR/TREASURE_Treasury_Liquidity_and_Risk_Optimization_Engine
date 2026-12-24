@@ -6,12 +6,15 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Logs
+# Logs and runtime data
 *.log
+*.pid
+*.sqlite3
 
 # Environment files
 .env
 .env.*
+!.env.example
 
 # Python
 .venv/
@@ -29,3 +32,6 @@ build/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Local test output
+.test-results/

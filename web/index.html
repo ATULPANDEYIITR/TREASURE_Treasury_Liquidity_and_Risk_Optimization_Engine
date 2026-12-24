@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="TREASURE is a treasury liquidity forecasting, stress testing and cash buffer optimization workbench.">
+  <title>TREASURE | Treasury Intelligence</title>
+  <link rel="preconnect" href="/" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="TREASURE home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="brand-copy"><strong>TREASURE</strong><small>TREASURY INTELLIGENCE</small></span>
+    </a>
+    <nav class="topnav" aria-label="Main navigation">
+      <a class="nav-link active" href="#overview">Overview</a>
+      <a class="nav-link" href="#assumptions">Assumptions</a>
+      <a class="nav-link" href="#optimization">Optimization</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="environment"><span class="live-dot"></span> LOCAL MODEL</span>
+      <button class="icon-button" id="exportButton" type="button" title="Export forecast as CSV" aria-label="Export forecast as CSV">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero" id="overview">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.0</span></div>
+        <h1>See the liquidity risk<br><em>before it reaches you.</em></h1>
+        <p>Model cash-flow uncertainty, pressure-test adverse conditions and size the reserve that balances resilience with carry cost.</p>
+      </div>
+      <div class="hero-status">
+        <div class="status-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><strong id="modelStatus">MODEL READY</strong><small id="modelTimestamp">Waiting for first run</small></div>
+      </div>
+    </section>
+
+    <section class="control-strip" aria-label="Current model configuration">
+      <div class="control-label"><span class="control-icon">⌁</span><div><small>PORTFOLIO VIEW</small><strong>Cash &amp; short-term liquidity</strong></div></div>
+      <div class="control-divider"></div>
+      <div class="control-label"><span class="control-icon">◷</span><div><small>FORECAST HORIZON</small><strong id="horizonLabel">90 days</strong></div></div>
+      <div class="control-divider"></div>
+      <div class="control-label"><span class="control-icon">⟁</span><div><small>SIMULATION RUNS</small><strong id="simulationLabel">1,800 paths</strong></div></div>
+      <button class="run-button" id="runButton" type="button"><span class="run-glyph">↗</span> Run analysis</button>
+    </section>
+
+    <section class="section-heading">
+      <div><span class="section-index">01 / RISK SNAPSHOT</span><h2>Liquidity at a glance</h2></div>
+      <span class="section-note">BASE CASE · MONTE CARLO DISTRIBUTION</span>
+    </section>
+
+    <section class="metric-grid" aria-label="Liquidity risk indicators">
+      <article class="metric-card metric-primary">
+        <div class="metric-top"><span>ENDING CASH · P05</span><span class="metric-icon">↘</span></div>
+        <div class="metric-value" id="p05Ending">—</div>
+        <div class="metric-foot"><span class="metric-marker"></span> 5th percentile at horizon</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>BUFFER BREACH PROBABILITY</span><span class="metric-icon">⌁</span></div>
+        <div class="metric-value" id="breachProbability">—</div>
+        <div class="metric-foot">Chance of crossing policy floor</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>TAIL SHORTFALL · P95</span><span class="metric-icon">◇</span></div>
+        <div class="metric-value" id="tailShortfall">—</div>
+        <div class="metric-foot">95th percentile buffer gap</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>MEDIAN MINIMUM CASH</span><span class="metric-icon">⌗</span></div>
+        <div class="metric-value" id="medianMinimum">—</div>
+        <div class="metric-foot">Low-watermark across paths</div>
+      </article>
+    </section>
+
+    <section class="analysis-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading">
+          <div><span class="section-index">02 / PROJECTED CASH</span><h2>Liquidity trajectory</h2><p>Daily cash balance range across simulated paths.</p></div>
+          <div class="chart-legend"><span><i class="legend-band"></i> 5th–95th percentile</span><span><i class="legend-line"></i> Median path</span></div>
+        </div>
+        <div class="chart-wrap" id="chartWrap">
+          <div class="chart-placeholder" id="chartPlaceholder"><span class="placeholder-ring"></span><strong>Forecast will appear here</strong><small>Run the model to render the liquidity envelope.</small></div>
+          <svg id="liquidityChart" viewBox="0 0 1000 340" role="img" aria-label="Projected cash balance percentiles by day" hidden></svg>
+        </div>
+        <div class="chart-axis-caption"><span>START</span><span>FORECAST DAY</span><span>HORIZON</span></div>
+      </article>
+
+      <article class="panel scenario-panel">
+        <div class="panel-heading compact">
+          <div><span class="section-index">03 / STRESS TEST</span><h2>Scenario comparison</h2><p>Same portfolio, harsher flow assumptions.</p></div>
+          <span class="stress-tag">STRESSED</span>
+        </div>
+        <div class="scenario-row">
+          <div class="scenario-name"><span class="scenario-dot base-dot"></span><div><strong>Base case</strong><small>Unadjusted cash flows</small></div></div>
+          <div class="scenario-number" id="baseBreach">—</div>
+        </div>
+        <div class="scenario-row">
+          <div class="scenario-name"><span class="scenario-dot stress-dot"></span><div><strong>Stress case</strong><small>Haircut inflows · lift outflows</small></div></div>
+          <div class="scenario-number stress-number" id="stressBreach">—</div>
+        </div>
+        <div class="stress-divider"></div>
+        <div class="stress-summary"><span>STRESS-CASE EXPECTED SHORTFALL</span><strong id="stressShortfall">—</strong><small>Average gap to the minimum cash buffer across paths.</small></div>
+        <div class="scenario-insight" id="scenarioInsight">Stress comparison will populate after the first run.</div>
+      </article>
+    </section>
+
+    <section class="section-heading assumptions-heading" id="assumptions">
+      <div><span class="section-index">04 / MODEL INPUTS</span><h2>Shape the treasury scenario</h2></div>
+      <span class="section-note">ALL AMOUNTS IN SELECTED CURRENCY</span>
+    </section>
+
+    <form id="assumptionsForm" class="panel assumptions-panel" novalidate>
+      <div class="assumption-group">
+        <div class="group-heading"><span class="group-number">A</span><div><strong>Liquidity position</strong><small>Starting cash and operating policy</small></div></div>
+        <div class="form-grid">
+          <label class="field"><span>Currency</span><select name="currency"><option value="INR">INR · Indian rupee</option><option value="USD">USD · US dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · Pound sterling</option><option value="AED">AED · UAE dirham</option><option value="SGD">SGD · Singapore dollar</option></select></label>
+          <label class="field"><span>Opening cash</span><div class="input-unit"><input name="opening_cash" type="number" min="0.01" step="1000" required value="45000000"><small class="unit">AMOUNT</small></div></label>
+          <label class="field"><span>Minimum cash buffer</span><div class="input-unit"><input name="minimum_cash_buffer" type="number" min="0" step="1000" required value="25000000"><small class="unit">FLOOR</small></div></label>
+        </div>
+      </div>
+      <div class="assumption-divider"></div>
+      <div class="assumption-group">
+        <div class="group-heading"><span class="group-number">B</span><div><strong>Daily cash-flow profile</strong><small>Expected flows and relative volatility</small></div></div>
+        <div class="form-grid">
+          <label class="field"><span>Daily inflows</span><div class="input-unit"><input name="daily_inflow" type="number" min="0.01" step="1000" required value="980000"><small class="unit">MEAN / DAY</small></div></label>
+          <label class="field"><span>Daily outflows</span><div class="input-unit"><input name="daily_outflow" type="number" min="0.01" step="1000" required value="1000000"><small class="unit">MEAN / DAY</small></div></label>
+          <label class="field"><span>Inflow volatility</span><div class="input-unit"><input name="inflow_volatility" type="number" min="0" max="1.5" step="0.01" required value="0.18"><small class="unit">CV · 0–1.5</small></div></label>
+          <label class="field"><span>Outflow volatility</span><div class="input-unit"><input name="outflow_volatility" type="number" min="0" max="1.5" step="0.01" required value="0.15"><small class="unit">CV · 0–1.5</small></div></label>
+        </div>
+      </div>
+      <div class="assumption-divider"></div>
+      <div class="assumption-group">
+        <div class="group-heading"><span class="group-number">C</span><div><strong>Stress &amp; model controls</strong><small>Adverse conditions and computational depth</small></div></div>
+        <div class="form-grid">
+          <label class="field"><span>Stress inflow haircut</span><div class="input-unit"><input name="stress_inflow_haircut" type="number" min="0" max="1" step="0.01" required value="0.25"><small class="unit">0–100%</small></div></label>
+          <label class="field"><span>Stress outflow multiplier</span><div class="input-unit"><input name="stress_outflow_multiplier" type="number" min="1" max="5" step="0.01" required value="1.15"><small class="unit">1–5×</small></div></label>
+          <label class="field"><span>Forecast horizon</span><div class="input-unit"><input name="horizon_days" type="number" min="1" max="365" step="1" required value="90"><small class="unit">DAYS</small></div></label>
+          <label class="field"><span>Monte Carlo paths</span><div class="input-unit"><input name="simulations" type="number" min="100" max="10000" step="100" required value="1800"><small class="unit">100–10K</small></div></label>
+        </div>
+        <details class="advanced-controls">
+          <summary>Advanced reserve optimization assumptions</summary>
+          <div class="form-grid advanced-grid">
+            <label class="field"><span>Annual opportunity cost</span><div class="input-unit"><input name="annual_opportunity_cost_rate" type="number" min="0" max="1" step="0.001" required value="0.025"><small class="unit">RATE</small></div></label>
+            <label class="field"><span>Annual funding cost</span><div class="input-unit"><input name="annual_funding_cost_rate" type="number" min="0" max="2" step="0.001" required value="0.12"><small class="unit">RATE</small></div></label>
+            <label class="field"><span>Maximum additional reserve</span><div class="input-unit"><input name="max_additional_buffer" type="number" min="0.01" step="1000" required value="30000000"><small class="unit">AMOUNT</small></div></label>
+            <label class="field"><span>Optimization grid steps</span><div class="input-unit"><input name="optimization_steps" type="number" min="10" max="80" step="1" required value="31"><small class="unit">10–80</small></div></label>
+            <label class="field"><span>Random seed</span><div class="input-unit"><input name="seed" type="number" min="0" max="4294967295" step="1" required value="42"><small class="unit">REPRODUCIBLE</small></div></label>
+          </div>
+        </details>
+      </div>
+      <div class="form-footer"><p>Model limits are enforced server-side. No bank connection or live transaction data is used.</p><button class="run-button large" id="submitButton" type="submit"><span class="run-glyph">↗</span> Calculate liquidity outlook</button></div>
+    </form>
+
+    <section class="section-heading optimization-heading" id="optimization">
+      <div><span class="section-index">05 / RESERVE STRATEGY</span><h2>Find the efficient buffer</h2></div>
+      <span class="section-note">STRESS-CASE COST FRONTIER</span>
+    </section>
+    <section class="optimization-grid">
+      <article class="panel recommendation-panel">
+        <div class="panel-heading compact"><div><span class="section-index">MODEL-SE LECTED RESERVE</span><h2>Recommended incremental cash</h2><p>Lowest modeled carry-plus-funding cost on the search grid.</p></div><span class="recommendation-icon">✳</span></div>
+        <div class="recommendation-value" id="recommendedBuffer">—</div>
+        <div class="recommendation-meta"><span>MODELED COST</span><strong id="recommendedCost">—</strong></div>
+        <div class="recommendation-meta"><span>RESIDUAL SHORTFALL PROBABILITY</span><strong id="recommendedBreach">—</strong></div>
+        <p class="recommendation-note" id="optimizationNote">Run analysis to calculate the reserve frontier.</p>
+      </article>
+      <article class="panel frontier-panel">
+        <div class="panel-heading compact"><div><span class="section-index">COST EFFICIENCY</span><h2>Reserve cost frontier</h2><p>Modeled total cost by additional cash held.</p></div><span class="frontier-unit">HORIZON COST</span></div>
+        <svg id="frontierChart" viewBox="0 0 700 250" role="img" aria-label="Modeled total cost across reserve candidates" hidden></svg>
+        <div class="chart-placeholder short" id="frontierPlaceholder"><strong>Optimization not run</strong><small>The frontier appears alongside the recommended buffer.</small></div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-brand"><span class="footer-mark">T</span><div><strong>TREASURE</strong><small>LIQUIDITY · RESILIENCE · DISCIPLINE</small></div></div>
+      <p>Decision support only. Validate inputs and model assumptions before financial or operational use.</p>
+      <a href="https://github.com/ATULPANDEYIITR/TREASURE_Treasury_Liquidity_and_Risk_Optimization_Engine" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>
+    </footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

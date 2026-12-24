@@ -1,0 +1,131 @@
+"""Small standard-library HTTP API and static-file server."""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+from .engine import run_analysis
+from .models import ModelValidationError, TreasuryAssumptions
+from .optimization import optimize_buffer
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_ROOT = ROOT / "web"
+MAX_BODY_BYTES = 65_536
+
+
+def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
+    """Pure API dispatcher, also used by unit tests."""
+    if path == "/api/health":
+        return 200, {"status": "ok", "service": "TREASURE", "version": "1.0.0"}
+    if path not in {"/api/simulate", "/api/optimize"}:
+        return 404, {"error": "not_found", "message": "The requested endpoint does not exist."}
+    try:
+        assumptions = TreasuryAssumptions.from_mapping(payload)
+        if path == "/api/simulate":
+            return 200, run_analysis(assumptions)
+        return 200, optimize_buffer(assumptions)
+    except ModelValidationError as exc:
+        return 400, {"error": "validation_error", "message": "Review the highlighted assumptions.", "details": exc.errors}
+    except (ArithmeticError, OverflowError, ValueError) as exc:
+        return 422, {"error": "simulation_error", "message": "The model could not process these assumptions safely.", "details": str(exc)}
+
+
+class TreasuryRequestHandler(BaseHTTPRequestHandler):
+    server_version = "TREASURE/1.0"
+    sys_version = ""
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Avoid logging user-provided request bodies or query strings.
+        return
+
+    def _headers(self, content_type: str, length: int) -> None:
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(length))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        self.send_header("Cache-Control", "no-store")
+
+    def _send_json(self, status: int, body: dict[str, Any]) -> None:
+        encoded = json.dumps(body, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        self.send_response(status)
+        self._headers("application/json; charset=utf-8", len(encoded))
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def do_GET(self) -> None:  # noqa: N802 - stdlib handler interface
+        if self.path == "/api/health":
+            status, body = dispatch_api("/api/health")
+            self._send_json(status, body)
+            return
+        allowed = {
+            "/": "index.html",
+            "/app.js": "app.js",
+            "/styles.css": "styles.css",
+        }
+        filename = allowed.get(self.path)
+        if filename is None:
+            self._send_json(404, {"error": "not_found", "message": "The requested resource does not exist."})
+            return
+        file_path = WEB_ROOT / filename
+        try:
+            data = file_path.read_bytes()
+        except OSError:
+            self._send_json(503, {"error": "asset_unavailable", "message": "The dashboard asset is unavailable."})
+            return
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        self.send_response(200)
+        self._headers(f"{content_type}; charset=utf-8", len(data))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self) -> None:  # noqa: N802 - stdlib handler interface
+        if self.path not in {"/api/simulate", "/api/optimize"}:
+            self._send_json(404, {"error": "not_found", "message": "The requested endpoint does not exist."})
+            return
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            self._send_json(415, {"error": "unsupported_media_type", "message": "Send assumptions as application/json."})
+            return
+        raw_length = self.headers.get("Content-Length", "")
+        try:
+            length = int(raw_length)
+        except ValueError:
+            self._send_json(411, {"error": "length_required", "message": "A valid Content-Length header is required."})
+            return
+        if length < 0 or length > MAX_BODY_BYTES:
+            self._send_json(413, {"error": "payload_too_large", "message": "Request payload exceeds 64 KiB."})
+            return
+        try:
+            raw = self.rfile.read(length)
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json(400, {"error": "invalid_json", "message": "Request body must be valid UTF-8 JSON."})
+            return
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "invalid_payload", "message": "Request body must be a JSON object."})
+            return
+        status, body = dispatch_api(self.path, payload)
+        self._send_json(status, body)
+
+
+def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the threaded HTTP server."""
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    server = Server((host, port), TreasuryRequestHandler)
+    print(f"TREASURE is available at http://{host}:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down TREASURE...")
+    finally:
+        server.server_close()

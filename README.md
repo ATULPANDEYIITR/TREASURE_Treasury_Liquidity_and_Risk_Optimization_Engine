@@ -1,1 +1,194 @@
-# TREASURE_Treasury_Liquidity_and_Risk_Optimization_Engine
+# TREASURE — Treasury Liquidity & Risk Optimization Engine
+
+**TREASURE** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
+
+> **Important:** TREASURE is an illustrative planning model. It is not a bank-connectivity product, accounting ledger, payment execution system, regulated capital model, investment recommendation, or guarantee of future liquidity. Validate assumptions and outputs independently before operational or financial use.
+
+## What it does
+
+- **Liquidity forecast:** simulate daily cash paths from opening cash, expected inflows/outflows, volatility, and a selected horizon.
+- **Risk snapshot:** estimate ending-cash percentiles, minimum-cash percentiles, policy-buffer breach probability, insolvency probability, expected buffer shortfall, and 95th-percentile shortfall.
+- **Stress testing:** apply an inflow haircut and an outflow multiplier to the same seeded random path structure, making base/stress comparisons easier to interpret.
+- **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
+- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, base/stress comparison, reserve frontier, INR/USD/EUR/GBP/AED/SGD display formatting, and CSV export.
+- **Local JSON API:** health, simulation, and reserve-optimization endpoints.
+- **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
+
+## Quick start
+
+Requirements: Python 3.11 or newer.
+
+```bash
+python main.py
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+The server binds to `127.0.0.1` by default. Press `Ctrl+C` to stop it.
+
+### Configuration
+
+Copy `.env.example` to `.env` and edit the values as required. The launcher reads only `TREASURE_HOST` and `TREASURE_PORT` from `.env`, and existing shell environment variables take precedence.
+
+| Variable | Default | Description |
+|---|---|---|
+| `TREASURE_HOST` | `127.0.0.1` | Bind address. Keep local unless protected by an authenticated reverse proxy. |
+| `TREASURE_PORT` | `8000` | TCP port, from 1 to 65535. |
+
+You can also set values directly in the shell:
+
+```bash
+TREASURE_HOST=127.0.0.1 TREASURE_PORT=8000 python main.py
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:TREASURE_HOST = "127.0.0.1"
+$env:TREASURE_PORT = "8000"
+python main.py
+```
+
+## Using the dashboard
+
+1. Review the opening cash and minimum cash buffer.
+2. Set expected daily inflows/outflows and their coefficients of variation (CV).
+3. Choose the forecast horizon and Monte Carlo path count.
+4. Set the stress inflow haircut and outflow multiplier.
+5. Open **Advanced reserve optimization assumptions** to change carry cost, funding cost, reserve search range, grid steps, and random seed.
+6. Run the analysis. The dashboard refreshes the base/stress comparison and reserve search.
+7. Use **Export forecast as CSV** to download the base-case daily percentile series.
+
+All monetary inputs in a run must use the same currency. The currency selector changes labels and formatting only; it does not perform foreign-exchange conversion.
+
+## API reference
+
+All endpoints are served from the same origin. JSON requests must use `Content-Type: application/json`. Request bodies are limited to 64 KiB.
+
+### `GET /api/health`
+
+Returns service status and engine version.
+
+### `POST /api/simulate`
+
+Accepts a JSON object containing any subset of the assumptions below. Omitted values use the dashboard defaults.
+
+```json
+{
+  "opening_cash": 45000000,
+  "minimum_cash_buffer": 25000000,
+  "daily_inflow": 980000,
+  "daily_outflow": 1000000,
+  "inflow_volatility": 0.18,
+  "outflow_volatility": 0.15,
+  "horizon_days": 90,
+  "simulations": 1800,
+  "stress_inflow_haircut": 0.25,
+  "stress_outflow_multiplier": 1.15,
+  "currency": "INR",
+  "seed": 42
+}
+```
+
+Returns `base` and `stress` scenario summaries, daily 5th/50th/95th percentile cash points, the validated assumptions, model version, and methodology note.
+
+### `POST /api/optimize`
+
+Accepts the same assumption object. Returns a `frontier` containing the reserve candidate, expected shortfall, 95% tail shortfall, residual breach probability, carry cost, expected funding cost, and total modeled cost. `selected` is the lowest-cost candidate on the configured grid.
+
+### Input limits
+
+| Input | Supported range |
+|---|---:|
+| Opening cash, daily inflow/outflow, additional reserve | Greater than 0 and at most 1,000,000,000,000 |
+| Minimum cash buffer | 0 to 1,000,000,000,000 |
+| Flow volatility (CV) | 0 to 1.5 |
+| Forecast horizon | 1 to 365 days |
+| Simulation paths | 100 to 10,000 |
+| Stress inflow haircut | 0 to 1 |
+| Stress outflow multiplier | 1 to 5 |
+| Annual opportunity cost rate | 0 to 1 |
+| Annual funding cost rate | 0 to 2 |
+| Optimization steps | 10 to 80 |
+| Currency | INR, USD, EUR, GBP, AED, SGD |
+| Random seed | 0 to 4,294,967,295 |
+
+Unknown fields, non-finite values, invalid types, and out-of-range values are rejected with a structured validation response.
+
+## Model and methodology
+
+The engine uses mean-preserving lognormal daily flow draws. For a flow with arithmetic mean `m` and coefficient of variation `CV`, the log-space standard deviation is `sqrt(log(1 + CV²))` and the log-space mean is adjusted so the sampled arithmetic mean remains `m`. Inflow and outflow shocks include a shared systemic component with opposite liquidity effects, plus independent residual shocks. The base and stress cases use the same random seed for paired path comparisons.
+
+For each path, the engine records daily cash balances, the ending balance, and the path low-watermark. Buffer breach means the path minimum falls below the configured minimum cash buffer. Insolvency means the path minimum is negative. The optimizer adds candidate reserves to each stressed path's low-watermark and evaluates expected shortfall and its worst-5% average.
+
+The optimization objective is a simplified horizon-scaled cost:
+
+`reserve × annual opportunity cost × horizon / 365 + expected shortfall × annual funding cost × horizon / 365`
+
+This is a transparent screening objective, not a complete treasury transfer-pricing or liquidity-risk methodology. See [Model assumptions](docs/MODEL_ASSUMPTIONS.md) for limitations and [Architecture](docs/ARCHITECTURE.md) for service boundaries.
+
+## Tests and quality checks
+
+No dependency installation is required.
+
+```bash
+python -m compileall -q main.py src tests
+python -m unittest discover -s tests -v
+```
+
+The test suite covers input validation, deterministic simulation, daily percentile ordering, stress direction, reserve-frontier selection, API dispatch, local HTTP routes, and security headers.
+
+GitHub Actions runs compile checks and the test suite on Python 3.11, 3.12, and 3.13 for pushes and pull requests targeting `main`.
+
+## Docker
+
+Build and run locally:
+
+```bash
+docker build -t treasure:local .
+docker run --rm -p 127.0.0.1:8000:8000 treasure:local
+```
+
+Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). The container runs as a non-root user and includes a health check. The published host port is bound to loopback in this example.
+
+## Architecture
+
+```text
+Browser UI (HTML / CSS / JavaScript)
+             │ same-origin JSON
+             ▼
+     Python HTTP server
+       ┌─────┴─────┐
+       ▼           ▼
+  Monte Carlo   Reserve optimizer
+  cash engine   cost frontier
+       └─────┬─────┘
+             ▼
+       Validated assumptions
+```
+
+The system is intentionally stateless. It does not persist submitted assumptions or generated results. No live banking, ERP, market-data, or identity provider connection is configured.
+
+## Security and deployment notes
+
+- The default listener is loopback-only (`127.0.0.1`).
+- The API accepts same-origin JSON only, caps request bodies at 64 KiB, rejects unknown fields, and validates all numeric ranges server-side.
+- Responses set content-type sniffing, framing, referrer, and content-security policies. Static assets are served from a fixed allowlist.
+- No secrets, customer records, or production resources are required.
+- The built-in server has no user authentication, rate limiting, TLS termination, or audit-grade logging. Do **not** expose it directly to the public internet. For shared deployment, place it behind an authenticated, TLS-enabled reverse proxy with network controls and operational monitoring.
+- Monetary values are model inputs only. Validate them against approved treasury data sources and policy owners before use.
+
+## Troubleshooting
+
+| Symptom | Resolution |
+|---|---|
+| Port already in use | Set `TREASURE_PORT` to an available port or use `--port`. |
+| Dashboard cannot reach API | Open the same host and port printed by the launcher; avoid opening `index.html` as a local file. |
+| Validation error | Check supported numeric ranges and ensure values are numbers, not strings. |
+| Slow calculation | Reduce simulation paths or horizon; the app caps both to prevent unbounded work. |
+| `.env` changes seem ignored | A shell environment variable overrides the `.env` file. Remove the shell override or change it. |
+| Docker is not available | Run directly with Python 3.11 or newer; Docker is optional. |
+
+## Project status
+
+The application is a local, self-contained decision-support prototype with automated tests and a CI workflow. Production integration, independent model validation, authentication, audit logging, live data ingestion, and deployment to a managed environment are intentionally not represented as completed features.
