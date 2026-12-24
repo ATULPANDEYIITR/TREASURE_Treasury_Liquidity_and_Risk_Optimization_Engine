@@ -15,6 +15,7 @@ class ApiDispatchTests(unittest.TestCase):
         status, body = dispatch_api("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["version"], "1.1.0")
 
     def test_unknown_endpoint(self) -> None:
         status, body = dispatch_api("/api/does-not-exist")
@@ -33,6 +34,10 @@ class ApiDispatchTests(unittest.TestCase):
         self.assertIn("base", body)
         self.assertIn("stress", body)
         self.assertEqual(len(body["base"]["daily_percentiles"]), 5)
+        self.assertEqual(len(body["scenarios"]), 4)
+        self.assertIn("risk_controls", body)
+        self.assertIn("reverse_stress", body)
+        self.assertTrue(body["base"]["liquidity_ladder"])
 
     def test_optimization_endpoint_returns_selected_reserve(self) -> None:
         status, body = dispatch_api("/api/optimize", {
@@ -62,6 +67,9 @@ class HttpIntegrationTests(unittest.TestCase):
             html = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("TREASURE", html)
+            self.assertIn('id="risk-intelligence"', html)
+            self.assertIn('name="max_buffer_breach_probability"', html)
+            self.assertIn('id="scenarioRows"', html)
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
 
@@ -69,6 +77,7 @@ class HttpIntegrationTests(unittest.TestCase):
         with urlopen(self.base_url + "/api/health", timeout=3) as response:
             body = json.loads(response.read().decode("utf-8"))
             self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["version"], "1.1.0")
 
     def test_json_api_rejects_unsupported_content_type(self) -> None:
         request = Request(self.base_url + "/api/simulate", data=b"{}", headers={"Content-Type": "text/plain"}, method="POST")

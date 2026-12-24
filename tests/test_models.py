@@ -12,6 +12,22 @@ class TreasuryAssumptionsTests(unittest.TestCase):
         self.assertEqual(assumptions.currency, "INR")
         self.assertEqual(assumptions.horizon_days, 90)
 
+
+    def test_policy_limits_are_validated(self) -> None:
+        assumptions = TreasuryAssumptions.from_mapping({
+            "max_buffer_breach_probability": 0.02,
+            "max_insolvency_probability": 0.001,
+            "minimum_survival_days": 45,
+            "minimum_survival_probability": 0.98,
+        })
+        self.assertEqual(assumptions.minimum_survival_days, 45)
+        with self.assertRaises(ModelValidationError):
+            TreasuryAssumptions.from_mapping({"max_buffer_breach_probability": 1.1})
+        with self.assertRaises(ModelValidationError):
+            TreasuryAssumptions.from_mapping({"minimum_survival_days": 366})
+        with self.assertRaises(ModelValidationError):
+            TreasuryAssumptions.from_mapping({"minimum_survival_probability": -0.1})
+
     def test_unknown_fields_are_rejected(self) -> None:
         with self.assertRaises(ModelValidationError) as raised:
             TreasuryAssumptions.from_mapping({"admin": True})

@@ -2,51 +2,57 @@
 
 ## Current state
 
-The application is published on the default branch `main`. The feature commit is `b8dd5f88d51741c7e8190917642a7839377143ac`, the application/documentation CI run commit is `483d6c702e7b26bbf0218a6f9d220b560c638838`, the CI concurrency correction is `0489840d4718921df77610aa25886d145f6437e3`, and the latest status-log commit before this update is `9cbb2ee4f3d606b9c8434d16fdb2a3e72262de35`. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
+The 1.1.0 advanced-risk implementation is complete locally and is ready for publication. The current remote baseline is `08805d4452a3fb316bbf5bca8c67585aa6c3ee53` on `main`. The original repository baseline is preserved on `backup-before-agent`; the pre-advanced application state is preserved on `backup-before-advanced-risk`.
 
-## Completed
+## Completed in 1.0.0
 
-- Inspected the original README, Python entry point, requirements, package marker, `.gitignore`, tests, root tree, history, issues, pull requests, and Actions runs.
-- Confirmed the original repository had only a placeholder print statement and a trivial test; there were no workflows, issues, pull requests, or configured deployment resources.
-- Added a stateless Python treasury analytics engine with strict model input validation.
-- Added paired seeded Monte Carlo base/stress paths, cash percentiles, buffer breach and insolvency probabilities, expected and tail shortfalls.
-- Added grid-based stress reserve optimization using a transparent horizon-scaled cost objective.
-- Added a responsive browser dashboard, SVG charts, currency display selection, form validation, and CSV export.
-- Added same-origin JSON endpoints, request-size/media-type checks, static asset allowlisting, and security headers.
-- Added unit and HTTP integration tests, multi-version GitHub Actions CI, Docker packaging, `.env.example`, and architecture/model documentation.
-- Published the tested 26-file tree to `main` through a non-force GitHub ref update with an expected-head SHA.
-- Verified the remote commit tree contains the intended source, web, test, documentation, CI, and container files.
-- Updated CI concurrency to isolate each commit, disable cancellation of earlier runs, and cap each test job at 15 minutes. Confirmed `actions/checkout@v7` and `actions/setup-python@v7` are real GitHub tags.
-- Local verification: `python -m compileall -q main.py src tests` passed; `python -m unittest discover -s tests -v` passed 27 tests; `node --check web/app.js` passed. The live local server served the dashboard and health endpoint and completed simulation/optimization HTTP requests. Default forecast plus reserve search took approximately 0.77 seconds in this execution environment.
-- Scanned all implementation files for common private-key and GitHub/AWS token patterns; no matching secrets were found.
+- Replaced the starter placeholder with a validated Python treasury liquidity engine.
+- Added seeded Monte Carlo daily cash-flow simulations, base and policy stress cases, liquidity percentiles, buffer-breach and insolvency probabilities, expected shortfall and tail shortfall.
+- Added cash-buffer cost-grid optimization.
+- Added a responsive browser dashboard with SVG liquidity charts, scenario comparison, reserve frontier, currency formatting, and CSV export.
+- Added local JSON APIs, input bounds, static asset allowlisting, response security headers, and loopback-only default binding.
+- Added standard-library tests, GitHub Actions CI for Python 3.11/3.12/3.13, Docker packaging, `.env.example`, README, plan, changelog, and model/architecture docs.
+- Hosted CI run `51501736923` passed on Python 3.11, 3.12, and 3.13 for the application source.
 
-## CI state
+## Completed in 1.1.0 advanced-risk development
 
-- Run `51501555290` for the initial feature commit was cancelled after a subsequent push superseded its original branch-wide concurrency group. All three jobs were cancelled before reporting a test result.
-- Run `51501736923` completed successfully. GitHub reported **Python 3.11, Python 3.12, and Python 3.13 all successful**, including checkout, environment setup, compile, and the full unittest suite. This run used the same application/test source; later commits change CI concurrency and progress documentation only.
-- Run `51501931982` for the CI concurrency correction and run `51502024519` for the subsequent status update were still queued at the most recent check. Their final conclusions remain pending.
-- CI now uses a unique group per commit, `cancel-in-progress: false`, and a 15-minute per-job timeout. Do not treat the latest commit as fully green until its own run reports success.
+- Added a scenario library with policy stress, severe liquidity squeeze, inflow disruption, and outflow spike. Common random numbers support comparisons against the same daily shock paths.
+- Added path-level first buffer-breach and insolvency days, right-censored survival measures, survival probabilities, and a standard liquidity ladder (1/7/14/30/60/90-day buckets clipped to the selected horizon).
+- Added configurable controls for maximum buffer-breach probability, maximum insolvency probability, minimum survival days, and minimum survival probability.
+- Added fail-closed policy behavior when the requested survival day is beyond the selected forecast horizon; the control is not assessed and is marked as a breach rather than passed.
+- Added reverse-stress bisection to estimate the minimum joint inflow haircut/outflow multiplier reaching the buffer-breach threshold. Volatility and random shocks remain fixed so cash paths are monotonic in severity.
+- Added scenario deltas versus base case, a policy guardrail dashboard, reverse-stress readout, scenario matrix, time-bucket ladder, and a multi-section CSV report.
+- Advanced the application/API version to `1.1.0` and added `docs/ADVANCED_RISK_ANALYTICS.md`.
+- Expanded the suite to 39 tests, including policy bounds, survival behavior, scenario comparisons, reverse-stress boundary conditions, pathwise monotonicity, and API/dashboard integration.
 
-## Decisions
+## Local verification for 1.1.0
 
-- Used the Python standard library to avoid unnecessary runtime dependencies and supply-chain exposure.
-- Kept the application stateless; no bank credentials, database, paid service, or live transaction integration is implied.
-- Used a paired seed for base/stress paths to isolate changes due to stress assumptions.
-- Bound the built-in server to loopback by default. It has no authentication or TLS, so public exposure is not enabled.
-- Used a backup branch because the available GitHub connection exposes branch and commit operations but no dedicated tag-creation action.
-- Inspected the connected Vercel deployment context; it returned no teams or linked projects. No project or deployment was created because an unconfigured hosting resource could introduce new costs and is not an existing target.
-- No deployment secrets, production environment, live transaction source, or approved public exposure boundary were present.
+- `python -m compileall -q main.py src tests` passed.
+- `python -m unittest discover -s tests -v` passed **39 tests**.
+- `node --check web/app.js` passed.
+- Static dashboard inspection found no duplicate IDs, no missing JS-selected IDs, and no missing assumption controls.
+- Default local analysis returned four scenarios, three policy checks, reverse-stress output, and six liquidity buckets in approximately 3.0 seconds. Reserve optimization completed in approximately 0.24 seconds in this execution environment.
+- The test suite includes actual local HTTP requests for the dashboard, health endpoint, and simulation API.
 
-## Pending / blocked
+## Model safeguards and limitations
 
-- Verify the most recent hosted CI run after the commit-specific queue begins processing; fix any genuine failure without weakening tests.
-- A fresh `git clone` could not be completed from the execution environment because outbound DNS/network access to `github.com` is unavailable. Remote repository files, tree, commit, and backup ref were verified through GitHub.
-- No release tag was created because the available GitHub connector exposes no tag-creation action.
-- No managed deployment was configured because no Vercel teams/projects or other deployment target/credentials were available. The built-in server should not be exposed publicly without authentication, TLS, rate limiting, and operational controls.
-- Docker configuration was added, but local Docker build verification was unavailable because the Docker CLI is not installed in this execution environment.
+- Scenario severities are transparent deterministic sensitivity assumptions; they are not calibrated event probabilities.
+- Policy thresholds are example user inputs; they are not automatically regulatory, bank-specific, or board-approved limits.
+- Reverse stress holds volatility fixed to preserve monotonicity; its bisection result is approximate and limited to a severity ceiling of four.
+- Monetary inputs use one selected currency; the UI formats currency but does not convert FX.
+- Live bank feeds, settlement calendars, legal-entity/account structures, committed facilities, historical backtesting, and model calibration are not implemented.
+
+## Publication and remaining verification
+
+- A safety branch named `backup-before-advanced-risk` was created at the current 1.0.0 `main` head before advanced changes.
+- The 1.1.0 changes are not yet published. A final secret-pattern scan, remote-head check, and diff review are required before a non-force `main` update.
+- A fresh `git clone` remains unavailable from this execution environment because outbound DNS/network access to GitHub is unavailable; repository reads/writes are available through the GitHub connector.
+- Verify the hosted three-version CI matrix after the 1.1.0 commit. Do not mark it green until the run completes.
+- Managed deployment remains unavailable: no Vercel teams/projects or approved target/credentials were connected. No paid resource was created.
+- No release tag is created; the available GitHub connection does not expose a tag-creation action.
 
 ## Next steps
 
-1. Inspect the latest GitHub Actions run for the most recent `main` commit and record its final matrix result.
-2. Perform fresh clone-based README verification where outbound GitHub network access is available.
-3. Create a release tag and deploy only after a supported tag/deployment path, approved target, and required credentials exist.
+1. Review and publish the tested 1.1.0 source, UI, tests, and documentation with a non-force expected-head update.
+2. Verify the 1.1.0 GitHub Actions matrix and fix any genuine failures without weakening tests.
+3. Add a forecast-data adapter and backtesting only after an authoritative data owner, format, privacy boundary, and deployment target are established.

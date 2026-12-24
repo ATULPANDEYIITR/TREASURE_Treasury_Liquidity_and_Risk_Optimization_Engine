@@ -9,6 +9,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from . import __version__
 from .engine import run_analysis
 from .models import ModelValidationError, TreasuryAssumptions
 from .optimization import optimize_buffer
@@ -21,7 +22,7 @@ MAX_BODY_BYTES = 65_536
 def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
     """Pure API dispatcher, also used by unit tests."""
     if path == "/api/health":
-        return 200, {"status": "ok", "service": "TREASURE", "version": "1.0.0"}
+        return 200, {"status": "ok", "service": "TREASURE", "version": __version__}
     if path not in {"/api/simulate", "/api/optimize"}:
         return 404, {"error": "not_found", "message": "The requested endpoint does not exist."}
     try:

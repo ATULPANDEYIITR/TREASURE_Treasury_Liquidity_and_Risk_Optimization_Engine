@@ -1,6 +1,6 @@
 # TREASURE — Treasury Liquidity & Risk Optimization Engine
 
-**TREASURE** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
+**TREASURE 1.1.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
 
 > **Important:** TREASURE is an illustrative planning model. It is not a bank-connectivity product, accounting ledger, payment execution system, regulated capital model, investment recommendation, or guarantee of future liquidity. Validate assumptions and outputs independently before operational or financial use.
 
@@ -8,9 +8,12 @@
 
 - **Liquidity forecast:** simulate daily cash paths from opening cash, expected inflows/outflows, volatility, and a selected horizon.
 - **Risk snapshot:** estimate ending-cash percentiles, minimum-cash percentiles, policy-buffer breach probability, insolvency probability, expected buffer shortfall, and 95th-percentile shortfall.
-- **Stress testing:** apply an inflow haircut and an outflow multiplier to the same seeded random path structure, making base/stress comparisons easier to interpret.
+- **Stress testing:** evaluate policy stress, severe liquidity squeeze, inflow disruption, and outflow spike using common random numbers for comparable scenario attribution.
+- **Liquidity survival:** estimate first buffer-breach and insolvency days, right-censored survival horizons, and a 1/7/14/30/60/90-day liquidity ladder (clipped to the chosen horizon).
+- **Policy monitoring:** test severe-scenario breach probability, insolvency probability, and target survival probability against configurable guardrails.
+- **Reverse stress testing:** use a deterministic bisection search to approximate the smallest joint inflow haircut/outflow multiplier that reaches the configured buffer-breach limit.
 - **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
-- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, base/stress comparison, reserve frontier, INR/USD/EUR/GBP/AED/SGD display formatting, and CSV export.
+- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
 - **Local JSON API:** health, simulation, and reserve-optimization endpoints.
 - **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
 
@@ -55,9 +58,9 @@ python main.py
 2. Set expected daily inflows/outflows and their coefficients of variation (CV).
 3. Choose the forecast horizon and Monte Carlo path count.
 4. Set the stress inflow haircut and outflow multiplier.
-5. Open **Advanced reserve optimization assumptions** to change carry cost, funding cost, reserve search range, grid steps, and random seed.
+5. Open **Advanced optimization and risk guardrails** to change carry cost, funding cost, reserve search range, policy thresholds, survival requirements, grid steps, and random seed.
 6. Run the analysis. The dashboard refreshes the base/stress comparison and reserve search.
-7. Use **Export forecast as CSV** to download the base-case daily percentile series.
+7. Use **Export forecast as CSV** to export the daily forecast, liquidity ladder, and scenario comparison in one report.
 
 All monetary inputs in a run must use the same currency. The currency selector changes labels and formatting only; it does not perform foreign-exchange conversion.
 
@@ -85,12 +88,16 @@ Accepts a JSON object containing any subset of the assumptions below. Omitted va
   "simulations": 1800,
   "stress_inflow_haircut": 0.25,
   "stress_outflow_multiplier": 1.15,
+  "max_buffer_breach_probability": 0.05,
+  "max_insolvency_probability": 0.005,
+  "minimum_survival_days": 30,
+  "minimum_survival_probability": 0.95,
   "currency": "INR",
   "seed": 42
 }
 ```
 
-Returns `base` and `stress` scenario summaries, daily 5th/50th/95th percentile cash points, the validated assumptions, model version, and methodology note.
+Returns `base` and `stress` scenario summaries, a four-case `scenarios` matrix, `risk_controls`, `reverse_stress`, daily 5th/50th/95th percentile cash points, the liquidity ladder, survival statistics, validated assumptions, model version, and methodology note.
 
 ### `POST /api/optimize`
 
@@ -115,6 +122,18 @@ Accepts the same assumption object. Returns a `frontier` containing the reserve 
 
 Unknown fields, non-finite values, invalid types, and out-of-range values are rejected with a structured validation response.
 
+## Advanced risk analytics
+
+The advanced risk layer evaluates four explicitly named scenarios: configured policy stress, severe liquidity squeeze, inflow disruption, and outflow spike. Each scenario uses the same seeded daily random stream, while scenario-specific haircuts, outflow multipliers, and volatility multipliers alter the cash-flow assumptions.
+
+The severe-liquidity case is checked against three configurable controls: maximum buffer-breach probability, maximum insolvency probability, and minimum survival probability through the required survival day. If the chosen forecast horizon is shorter than the requested survival period, that check is marked **not assessed** and fails closed rather than passing on incomplete evidence.
+
+The reverse-stress solver holds random shocks and flow volatility fixed while increasing the inflow haircut and outflow multiplier together. A bisection search finds an approximate minimum severity multiplier at which the buffer-breach limit is reached. This is a reproducible sensitivity threshold, not a probability forecast or a full reverse-stress governance exercise.
+
+The liquidity ladder reports cash percentiles and cumulative breach probability at standard day buckets, clipped to the selected forecast horizon. The expanded CSV export includes daily forecast rows, ladder rows, and scenario rows.
+
+See [Advanced risk analytics](docs/ADVANCED_RISK_ANALYTICS.md) for definitions, controls, and interpretation guidance.
+
 ## Model and methodology
 
 The engine uses mean-preserving lognormal daily flow draws. For a flow with arithmetic mean `m` and coefficient of variation `CV`, the log-space standard deviation is `sqrt(log(1 + CV²))` and the log-space mean is adjusted so the sampled arithmetic mean remains `m`. Inflow and outflow shocks include a shared systemic component with opposite liquidity effects, plus independent residual shocks. The base and stress cases use the same random seed for paired path comparisons.
@@ -136,7 +155,7 @@ python -m compileall -q main.py src tests
 python -m unittest discover -s tests -v
 ```
 
-The test suite covers input validation, deterministic simulation, daily percentile ordering, stress direction, reserve-frontier selection, API dispatch, local HTTP routes, and security headers.
+The test suite covers input validation and policy bounds, deterministic simulation, first-breach timing, survival/ladder metrics, multi-scenario evaluation, reverse-stress reproducibility, policy checks, reserve-frontier selection, API dispatch, local HTTP routes, and security headers.
 
 GitHub Actions runs compile checks and the test suite on Python 3.11, 3.12, and 3.13 for pushes and pull requests targeting `main`.
 

@@ -113,8 +113,40 @@
       </article>
     </section>
 
+    <section class="section-heading advanced-section-heading" id="risk-intelligence">
+      <div><span class="section-index">04 / ADVANCED RISK INTELLIGENCE</span><h2>Survival, scenarios &amp; policy controls</h2></div>
+      <span class="section-note">SEVERE-CASE LIMIT MONITORING</span>
+    </section>
+    <section class="risk-intelligence-grid">
+      <article class="panel policy-card">
+        <div class="panel-heading compact">
+          <div><span class="section-index">POLICY CONTROL MONITOR</span><h2>Liquidity guardrails</h2><p>Checks against the severe-liquidity scenario.</p></div>
+          <span class="policy-status pending" id="policyStatus">AWAITING RUN</span>
+        </div>
+        <div class="policy-checks" id="policyChecks"><div class="empty-inline">Run the model to evaluate policy limits.</div></div>
+      </article>
+      <article class="panel reverse-card">
+        <div class="panel-heading compact">
+          <div><span class="section-index">REVERSE STRESS ANALYSIS</span><h2>Distance to policy breach</h2><p>Smallest joint stress severity that reaches the breach limit.</p></div>
+          <span class="recommendation-icon">⌁</span>
+        </div>
+        <div class="reverse-value" id="reverseSeverity">—</div>
+        <div class="reverse-details" id="reverseDetails">Reverse stress threshold will appear after the first run.</div>
+      </article>
+    </section>
+    <section class="risk-data-grid">
+      <article class="panel scenario-matrix-panel">
+        <div class="panel-heading compact"><div><span class="section-index">SCENARIO MATRIX</span><h2>Multiple adverse pathways</h2><p>Common random numbers isolate the effect of scenario shocks.</p></div><span class="frontier-unit">4 SCENARIOS</span></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Scenario</th><th>Inflow cut</th><th>Outflow</th><th>Breach</th><th>Δ vs base</th><th>Insolvency</th><th>Ending cash P05</th></tr></thead><tbody id="scenarioRows"><tr><td colspan="7" class="empty-cell">Run analysis to populate scenarios.</td></tr></tbody></table></div>
+      </article>
+      <article class="panel ladder-panel">
+        <div class="panel-heading compact"><div><span class="section-index">CUMULATIVE LIQUIDITY LADDER</span><h2>Time-bucket visibility</h2><p>Cash distribution and cumulative policy-breach odds.</p></div><span class="frontier-unit">BASE CASE</span></div>
+        <div class="table-wrap"><table class="data-table ladder-table"><thead><tr><th>Day</th><th>Cash P05</th><th>Median cash</th><th>Breach by day</th></tr></thead><tbody id="ladderRows"><tr><td colspan="4" class="empty-cell">Run analysis to populate the liquidity ladder.</td></tr></tbody></table></div>
+      </article>
+    </section>
+
     <section class="section-heading assumptions-heading" id="assumptions">
-      <div><span class="section-index">04 / MODEL INPUTS</span><h2>Shape the treasury scenario</h2></div>
+      <div><span class="section-index">05 / MODEL INPUTS</span><h2>Shape the treasury scenario</h2></div>
       <span class="section-note">ALL AMOUNTS IN SELECTED CURRENCY</span>
     </section>
 
@@ -154,6 +186,10 @@
             <label class="field"><span>Maximum additional reserve</span><div class="input-unit"><input name="max_additional_buffer" type="number" min="0.01" step="1000" required value="30000000"><small class="unit">AMOUNT</small></div></label>
             <label class="field"><span>Optimization grid steps</span><div class="input-unit"><input name="optimization_steps" type="number" min="10" max="80" step="1" required value="31"><small class="unit">10–80</small></div></label>
             <label class="field"><span>Random seed</span><div class="input-unit"><input name="seed" type="number" min="0" max="4294967295" step="1" required value="42"><small class="unit">REPRODUCIBLE</small></div></label>
+            <label class="field"><span>Maximum buffer-breach probability</span><div class="input-unit"><input name="max_buffer_breach_probability" type="number" min="0" max="1" step="0.001" required value="0.05"><small class="unit">0–100%</small></div></label>
+            <label class="field"><span>Maximum insolvency probability</span><div class="input-unit"><input name="max_insolvency_probability" type="number" min="0" max="1" step="0.001" required value="0.005"><small class="unit">0–100%</small></div></label>
+            <label class="field"><span>Minimum survival horizon</span><div class="input-unit"><input name="minimum_survival_days" type="number" min="1" max="365" step="1" required value="30"><small class="unit">DAYS</small></div></label>
+            <label class="field"><span>Minimum survival probability</span><div class="input-unit"><input name="minimum_survival_probability" type="number" min="0" max="1" step="0.01" required value="0.95"><small class="unit">0–100%</small></div></label>
           </div>
         </details>
       </div>
@@ -161,12 +197,12 @@
     </form>
 
     <section class="section-heading optimization-heading" id="optimization">
-      <div><span class="section-index">05 / RESERVE STRATEGY</span><h2>Find the efficient buffer</h2></div>
+      <div><span class="section-index">06 / RESERVE STRATEGY</span><h2>Find the efficient buffer</h2></div>
       <span class="section-note">STRESS-CASE COST FRONTIER</span>
     </section>
     <section class="optimization-grid">
       <article class="panel recommendation-panel">
-        <div class="panel-heading compact"><div><span class="section-index">MODEL-SE LECTED RESERVE</span><h2>Recommended incremental cash</h2><p>Lowest modeled carry-plus-funding cost on the search grid.</p></div><span class="recommendation-icon">✳</span></div>
+        <div class="panel-heading compact"><div><span class="section-index">MODEL-SELECTED RESERVE</span><h2>Recommended incremental cash</h2><p>Lowest modeled carry-plus-funding cost on the search grid.</p></div><span class="recommendation-icon">✳</span></div>
         <div class="recommendation-value" id="recommendedBuffer">—</div>
         <div class="recommendation-meta"><span>MODELED COST</span><strong id="recommendedCost">—</strong></div>
         <div class="recommendation-meta"><span>RESIDUAL SHORTFALL PROBABILITY</span><strong id="recommendedBreach">—</strong></div>

@@ -16,7 +16,9 @@ def optimize_buffer(assumptions: TreasuryAssumptions) -> dict[str, Any]:
     The optimizer uses one stressed Monte Carlo sample set for all reserve
     candidates, making comparisons paired and reproducible.
     """
-    stress = simulate_scenario(assumptions, stressed=True, seed_offset=0)
+    stress = simulate_scenario(
+        assumptions, stressed=True, seed_offset=0, collect_daily=False, retain_samples=True
+    )
     low_watermarks = stress["minimum_cash_samples"]
     horizon_factor = assumptions.horizon_days / 365.0
     candidates: list[dict[str, float]] = []

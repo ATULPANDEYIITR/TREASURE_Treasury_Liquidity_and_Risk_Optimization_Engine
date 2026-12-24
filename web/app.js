@@ -15,6 +15,10 @@ const DEFAULTS = Object.freeze({
   annual_funding_cost_rate: 0.12,
   max_additional_buffer: 30000000,
   optimization_steps: 31,
+  max_buffer_breach_probability: 0.05,
+  max_insolvency_probability: 0.005,
+  minimum_survival_days: 30,
+  minimum_survival_probability: 0.95,
   seed: 42,
   currency: "INR"
 });
@@ -123,6 +127,7 @@ function renderSnapshot(analysis) {
   $("#simulationLabel").textContent = `${analysis.assumptions.simulations.toLocaleString("en-IN")} paths`;
   $("#modelTimestamp").textContent = `Seed ${analysis.assumptions.seed} · reproducible run`;
   renderLiquidityChart(base.daily_percentiles, analysis.assumptions.minimum_cash_buffer, currency);
+  renderAdvancedRisk(analysis);
 }
 
 function renderLiquidityChart(points, buffer, currency) {
@@ -157,6 +162,59 @@ function renderLiquidityChart(points, buffer, currency) {
   svg.innerHTML = `${grid}<polygon points="${upper} ${lower}" fill="rgba(77,224,193,.13)" stroke="none"/><line x1="${pad.left}" x2="${width - pad.right}" y1="${bufferY}" y2="${bufferY}" stroke="#f5bb6b" stroke-width="1.4" stroke-dasharray="6 5"/><text x="${width - pad.right - 2}" y="${Math.max(bufferY - 7, 12)}" text-anchor="end" fill="#f5bb6b" font-size="10" font-family="DM Mono,monospace">POLICY FLOOR</text><path d="${median}" fill="none" stroke="#4de0c1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${xLabels}`;
   svg.hidden = false;
   placeholder.hidden = true;
+}
+
+function renderAdvancedRisk(analysis) {
+  const controls = analysis.risk_controls;
+  const reverse = analysis.reverse_stress;
+  const badge = $("#policyStatus");
+  badge.textContent = controls.status_label;
+  badge.className = `policy-status ${controls.status}`;
+
+  const checkMarkup = controls.checks.map((check) => {
+    const passed = Boolean(check.passed);
+    const observed = check.assessable === false ? "NOT ASSESSED" : percentage(check.observed);
+    const limit = percentage(check.limit);
+    return `<div class="policy-check ${passed ? "passed" : "failed"}">
+      <span class="check-mark" aria-hidden="true">${passed ? "✓" : "!"}</span>
+      <div class="check-copy"><strong>${escapeXml(check.label)}</strong><small>Observed ${observed} · Limit ${check.operator} ${limit}${check.reason ? ` · ${escapeXml(check.reason)}` : ""}</small></div>
+      <span class="check-state">${passed ? "PASS" : "BREACH"}</span>
+    </div>`;
+  }).join("");
+  $("#policyChecks").innerHTML = checkMarkup || '<div class="empty-inline">No policy checks returned.</div>';
+
+  if (reverse.status === "threshold_found") {
+    $("#reverseSeverity").textContent = `${Number(reverse.severity_multiplier).toFixed(2)}×`;
+    $("#reverseDetails").textContent = `At the threshold: ${(reverse.inflow_haircut * 100).toFixed(1)}% inflow haircut, ${Number(reverse.outflow_multiplier).toFixed(2)}× outflows and ${(reverse.buffer_breach_probability * 100).toFixed(1)}% breach probability. Target: ${(reverse.target_probability * 100).toFixed(1)}%.`;
+  } else if (reverse.status === "already_breached") {
+    $("#reverseSeverity").textContent = "0.00×";
+    $("#reverseDetails").textContent = `The base case already reaches the ${(reverse.target_probability * 100).toFixed(1)}% policy threshold.`;
+  } else {
+    $("#reverseSeverity").textContent = "Not reached";
+    $("#reverseDetails").textContent = `Even at the search ceiling, breach probability is ${(reverse.buffer_breach_probability * 100).toFixed(1)}%, below the ${(reverse.target_probability * 100).toFixed(1)}% threshold.`;
+  }
+
+  const scenarioRows = analysis.scenarios.map((scenario) => {
+    const isSevere = scenario.id === "severe_liquidity";
+    return `<tr class="${isSevere ? "severe-row" : ""}">
+      <td><strong>${escapeXml(scenario.name)}</strong><small>${escapeXml(scenario.description)}</small></td>
+      <td>${(scenario.inflow_haircut * 100).toFixed(0)}%</td>
+      <td>${Number(scenario.outflow_multiplier).toFixed(2)}×</td>
+      <td class="${scenario.buffer_breach_probability > analysis.assumptions.max_buffer_breach_probability ? "risk-high" : "risk-low"}">${percentage(scenario.buffer_breach_probability)}</td>
+      <td class="${scenario.delta_buffer_breach_probability > 0 ? "risk-high" : "risk-low"}">${scenario.delta_buffer_breach_probability > 0 ? "+" : ""}${(scenario.delta_buffer_breach_probability * 100).toFixed(1)} pp</td>
+      <td>${percentage(scenario.insolvency_probability)}</td>
+      <td>${compactMoney(scenario.ending_cash_p05, analysis.currency)}</td>
+    </tr>`;
+  }).join("");
+  $("#scenarioRows").innerHTML = scenarioRows;
+
+  const ladderRows = analysis.base.liquidity_ladder.map((point) => `<tr>
+    <td>${point.day}d</td>
+    <td>${compactMoney(point.p05, analysis.currency)}</td>
+    <td>${compactMoney(point.median, analysis.currency)}</td>
+    <td class="${point.buffer_breach_probability > analysis.assumptions.max_buffer_breach_probability ? "risk-high" : "risk-low"}">${percentage(point.buffer_breach_probability)}</td>
+  </tr>`).join("");
+  $("#ladderRows").innerHTML = ladderRows;
 }
 
 function renderOptimization(result) {
@@ -230,9 +288,15 @@ function exportCsv() {
     return;
   }
   const currency = state.analysis.currency;
-  const rows = [["day", "p05_cash", "median_cash", "p95_cash", "minimum_cash_buffer", "currency"]];
+  const rows = [["record_type", "day", "scenario", "p05_cash", "median_cash", "p95_cash", "minimum_cash_buffer", "buffer_breach_probability", "buffer_breach_delta_vs_base", "insolvency_probability", "currency"]];
   for (const point of state.analysis.base.daily_percentiles) {
-    rows.push([point.day, point.p05, point.median, point.p95, state.analysis.assumptions.minimum_cash_buffer, currency]);
+    rows.push(["daily_forecast", point.day, "base", point.p05, point.median, point.p95, state.analysis.assumptions.minimum_cash_buffer, "", "", "", currency]);
+  }
+  for (const point of state.analysis.base.liquidity_ladder) {
+    rows.push(["liquidity_ladder", point.day, "base", point.p05, point.median, point.p95, state.analysis.assumptions.minimum_cash_buffer, point.buffer_breach_probability, "", "", currency]);
+  }
+  for (const scenario of state.analysis.scenarios) {
+    rows.push(["scenario", "", scenario.name, scenario.ending_cash_p05, scenario.ending_cash_median, "", state.analysis.assumptions.minimum_cash_buffer, scenario.buffer_breach_probability, scenario.delta_buffer_breach_probability, scenario.insolvency_probability, currency]);
   }
   const csv = rows.map((row) => row.map((value) => {
     const text = String(value);
@@ -242,12 +306,12 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `treasure-liquidity-forecast-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `treasure-advanced-liquidity-risk-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.append(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-  showToast("Forecast CSV exported.");
+  showToast("Advanced liquidity risk report exported.");
 }
 
 function syncControlStrip() {
