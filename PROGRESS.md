@@ -2,7 +2,7 @@
 
 ## Current state
 
-The application has been published to the default branch `main` in commit `b8dd5f88d51741c7e8190917642a7839377143ac`. GitHub confirms the 26-file commit is the current branch head. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
+The application is published on the default branch `main`. The feature commit is `b8dd5f88d51741c7e8190917642a7839377143ac`, the prior status update is `483d6c702e7b26bbf0218a6f9d220b560c638838`, and the CI concurrency correction is `0489840d4718921df77610aa25886d145f6437e3`. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
 
 ## Completed
 
@@ -15,8 +15,17 @@ The application has been published to the default branch `main` in commit `b8dd5
 - Added same-origin JSON endpoints, request-size/media-type checks, static asset allowlisting, and security headers.
 - Added unit and HTTP integration tests, multi-version GitHub Actions CI, Docker packaging, `.env.example`, and architecture/model documentation.
 - Published the tested 26-file tree to `main` through a non-force GitHub ref update with an expected-head SHA.
-- Confirmed the remote tree is complete and the CI workflow is active. Push-triggered workflow run `51501555290` has queued Python 3.11, 3.12, and 3.13 jobs; hosted results are not yet available.
+- Verified the remote commit tree contains the intended source, web, test, documentation, CI, and container files.
+- Updated CI concurrency to isolate each commit, disable cancellation of earlier runs, and cap each test job at 15 minutes. Confirmed `actions/checkout@v7` and `actions/setup-python@v7` are real GitHub tags.
 - Local verification: `python -m compileall -q main.py src tests` passed; `python -m unittest discover -s tests -v` passed 27 tests; `node --check web/app.js` passed. The live local server served the dashboard and health endpoint and completed simulation/optimization HTTP requests. Default forecast plus reserve search took approximately 0.77 seconds in this execution environment.
+- Scanned all implementation files for common private-key and GitHub/AWS token patterns; no matching secrets were found.
+
+## CI state
+
+- Run `51501555290` for the feature commit was cancelled after a subsequent push superseded its original branch-wide concurrency group. All three jobs were cancelled before reporting a test result.
+- Run `51501736923` for the status-log commit was queued with Python 3.11, 3.12, and 3.13 jobs queued at the last check.
+- Run `51501931982` for the CI concurrency fix was queued with Python 3.11, 3.12, and 3.13 jobs queued at the last check.
+- The concurrency policy is now per-commit with `cancel-in-progress: false`; no test failure has been reported. Hosted CI must remain marked pending until GitHub reports completed job conclusions.
 
 ## Decisions
 
@@ -25,17 +34,19 @@ The application has been published to the default branch `main` in commit `b8dd5
 - Used a paired seed for base/stress paths to isolate changes due to stress assumptions.
 - Bound the built-in server to loopback by default. It has no authentication or TLS, so public exposure is not enabled.
 - Used a backup branch because the available GitHub connection exposes branch and commit operations but no dedicated tag-creation action.
+- Inspected the connected Vercel deployment context; it returned no teams or linked projects. No project or deployment was created because an unconfigured hosting resource could introduce new costs and is not an existing target.
+- No deployment secrets, production environment, live transaction source, or approved public exposure boundary were present.
 
 ## Pending / blocked
 
-- Verify GitHub Actions run `51501555290` after its runner jobs leave the queued state; fix any real failures without weakening tests.
-- A fresh `git clone` could not be completed from the execution environment because outbound DNS/network access to `github.com` is unavailable. Repository files and commit/tree state were verified through GitHub.
-- No release tag was created because the available GitHub connection has no tag-creation action.
-- No managed deployment was configured because deployment credentials and an approved target are not present. The built-in server is not safe for public exposure without an authenticated TLS proxy and related production controls.
+- Verify the newest GitHub Actions run after hosted runners begin processing the queued jobs; fix any genuine failure without weakening tests.
+- A fresh `git clone` could not be completed from the execution environment because outbound DNS/network access to `github.com` is unavailable. Remote repository files, tree, commit, and backup ref were verified through GitHub.
+- No release tag was created because the available GitHub connector exposes no tag-creation action.
+- No managed deployment was configured because no Vercel teams/projects or other deployment target/credentials were available. The built-in server should not be exposed publicly without authentication, TLS, rate limiting, and operational controls.
 - Docker configuration was added, but local Docker build verification was unavailable because the Docker CLI is not installed in this execution environment.
 
 ## Next steps
 
-1. Inspect hosted CI run `51501555290` and remediate any genuine failure in a new Conventional Commit.
-2. Perform a fresh clone-based verification in an environment with outbound GitHub network access.
-3. Create a release tag and deploy only when the required repository actions, approved target, and credentials are available.
+1. Inspect queued hosted CI run `51501931982` and record its final matrix result.
+2. Perform fresh clone-based verification where outbound GitHub network access is available.
+3. Create a release tag and deploy only after a supported tag/deployment path, approved target, and required credentials exist.
