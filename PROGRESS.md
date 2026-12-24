@@ -53,8 +53,8 @@ TREASURE 1.2.0 historical forecast validation/backtesting is published on the de
 ## Hosted CI state
 
 - Advanced-risk commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` passed its hosted three-version matrix.
-- The 1.2.0 feature commit `c7a81fbce037190c18f096a9c885fbf91c6656e9` triggered GitHub Actions run `51504775900`.
-- Python 3.11, 3.12, and 3.13 jobs were queued at the latest check. Hosted results are pending; do not mark 1.2.0 green until all matrix jobs complete successfully.
+- The 1.2.0 feature commit `c7a81fbce037190c18f096a9c885fbf91c6656e9` completed GitHub Actions run `51504775900` successfully. Python 3.11, 3.12, and 3.13 all passed, including source compilation and the full test suite.
+- The subsequent progress-log commit has a separate Actions run `51504821241`; its Python 3.11, 3.12, and 3.13 jobs were queued at the latest check. The feature code matrix is green; the final documentation-only commit's CI remains pending.
 - The workflow uses per-commit concurrency, `cancel-in-progress: false`, and a 15-minute job timeout.
 
 ## Remaining blockers
