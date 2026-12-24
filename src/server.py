@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from . import __version__
-from .engine import run_analysis
+from .engine import run_analysis, simulate_scenario
+from .backtesting import run_backtest, validate_actual_cash, validate_forecast_points
 from .models import ModelValidationError, TreasuryAssumptions
 from .optimization import optimize_buffer
 
@@ -23,9 +24,31 @@ def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
     """Pure API dispatcher, also used by unit tests."""
     if path == "/api/health":
         return 200, {"status": "ok", "service": "TREASURE", "version": __version__}
-    if path not in {"/api/simulate", "/api/optimize"}:
+    if path not in {"/api/simulate", "/api/optimize", "/api/backtest"}:
         return 404, {"error": "not_found", "message": "The requested endpoint does not exist."}
     try:
+        if path == "/api/backtest":
+            if not isinstance(payload, dict) or "actual_cash" not in payload:
+                raise ModelValidationError({"actual_cash": "Provide an actual_cash array alongside the forecast assumptions."})
+            assumptions_payload = {
+                key: value for key, value in payload.items()
+                if key not in {"actual_cash", "forecast_points"}
+            }
+            assumptions = TreasuryAssumptions.from_mapping(assumptions_payload)
+            actual_cash = validate_actual_cash(payload["actual_cash"], assumptions.horizon_days)
+            if "forecast_points" in payload:
+                forecast_points = validate_forecast_points(payload["forecast_points"], assumptions.horizon_days)
+                forecast_source = "uploaded_historical_forecast"
+            else:
+                forecast = simulate_scenario(
+                    assumptions, scenario_name="backtest_base", collect_daily=True, retain_samples=False
+                )
+                forecast_points = forecast["public"]["daily_percentiles"]
+                forecast_source = "current_seeded_model_simulation"
+            return 200, run_backtest(
+                actual_cash, forecast_points, assumptions.currency, forecast_source=forecast_source
+            )
+
         assumptions = TreasuryAssumptions.from_mapping(payload)
         if path == "/api/simulate":
             return 200, run_analysis(assumptions)
@@ -37,7 +60,7 @@ def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
 
 
 class TreasuryRequestHandler(BaseHTTPRequestHandler):
-    server_version = "TREASURE/1.0"
+    server_version = "TREASURE/1.2.0"
     sys_version = ""
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -87,7 +110,7 @@ class TreasuryRequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib handler interface
-        if self.path not in {"/api/simulate", "/api/optimize"}:
+        if self.path not in {"/api/simulate", "/api/optimize", "/api/backtest"}:
             self._send_json(404, {"error": "not_found", "message": "The requested endpoint does not exist."})
             return
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()

@@ -17,7 +17,8 @@
 - [x] Add first-breach timing, survival analysis, and time-bucket liquidity ladder.
 - [x] Add configurable liquidity policy guardrails and reverse stress testing.
 - [x] Add advanced scenario/control dashboard and extended CSV reporting.
-- [ ] Verify GitHub Actions after the advanced-risk release.
+- [x] Add historical forecast backtesting with archived percentile templates, error metrics, interval coverage, and exception reporting.
+- [ ] Verify GitHub Actions after the 1.2.0 backtesting release.
 - [ ] Perform a fresh clone-based README verification (blocked by the execution environment's outbound DNS/network access).
 - [ ] Configure a managed deployment only when an approved platform and credentials exist.
 
@@ -42,3 +43,13 @@ Verify a fresh checkout, hosted CI, and managed deployment where credentials and
 ### P5 — Advanced liquidity risk intelligence (1.1.0)
 
 Deliver multi-scenario stress coverage, path-level breach timing, survival controls, reverse stress calibration, and a decision-oriented dashboard. Keep assumptions explicit, fail closed on unassessable policy checks, and verify outputs with deterministic tests.
+
+
+### P6 — Forecast validation and backtesting (1.2.0)
+
+Provide an archived forecast template, daily actual-cash upload, validated forecast/actual pairing, error and quantile metrics, interval coverage, and exception diagnostics. Clearly distinguish archived-forecast backtesting from a fresh seeded model calibration diagnostic.
+
+
+### P6 — Forecast validation and backtesting (1.2.0)
+
+Provide an archived forecast template, daily actual-cash upload, validated forecast/actual pairing, error and quantile metrics, interval coverage, and exception diagnostics. Distinguish archived-forecast backtesting from a fresh seeded calibration diagnostic.

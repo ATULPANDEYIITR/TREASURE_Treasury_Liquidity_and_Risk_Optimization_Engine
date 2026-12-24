@@ -1,6 +1,6 @@
 # TREASURE — Treasury Liquidity & Risk Optimization Engine
 
-**TREASURE 1.1.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
+**TREASURE 1.2.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
 
 > **Important:** TREASURE is an illustrative planning model. It is not a bank-connectivity product, accounting ledger, payment execution system, regulated capital model, investment recommendation, or guarantee of future liquidity. Validate assumptions and outputs independently before operational or financial use.
 
@@ -13,8 +13,9 @@
 - **Policy monitoring:** test severe-scenario breach probability, insolvency probability, and target survival probability against configurable guardrails.
 - **Reverse stress testing:** use a deterministic bisection search to approximate the smallest joint inflow haircut/outflow multiplier that reaches the configured buffer-breach limit.
 - **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
-- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
-- **Local JSON API:** health, simulation, and reserve-optimization endpoints.
+- **Historical forecast backtesting:** compare actual daily closing cash with archived P05/median/P95 forecasts; measure MAE, RMSE, forecast bias, MAPE/sMAPE, P95 absolute error, 90% interval coverage, pinball loss, and lower/upper exceptions.
+- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, forecast-template download, backtesting diagnostics, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
+- **Local JSON API:** health, simulation, reserve optimization, and backtesting endpoints.
 - **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
 
 ## Quick start
@@ -61,6 +62,9 @@ python main.py
 5. Open **Advanced optimization and risk guardrails** to change carry cost, funding cost, reserve search range, policy thresholds, survival requirements, grid steps, and random seed.
 6. Run the analysis. The dashboard refreshes the base/stress comparison and reserve search.
 7. Use **Export forecast as CSV** to export the daily forecast, liquidity ladder, and scenario comparison in one report.
+8. For historical backtesting, download the **forecast template**, fill its `actual_cash` column with the realized closing balance for each matching day, and upload it. Keep the archived forecast percentile columns unchanged.
+
+The template matches the active forecast horizon. Use the same currency, reporting perimeter, and day alignment for the forecast and actual values. For at least 30 observations, the dashboard can classify the 90% interval coverage against a simple 85%-95% review band; shorter samples are flagged as insufficient.
 
 All monetary inputs in a run must use the same currency. The currency selector changes labels and formatting only; it does not perform foreign-exchange conversion.
 
@@ -102,6 +106,26 @@ Returns `base` and `stress` scenario summaries, a four-case `scenarios` matrix, 
 ### `POST /api/optimize`
 
 Accepts the same assumption object. Returns a `frontier` containing the reserve candidate, expected shortfall, 95% tail shortfall, residual breach probability, carry cost, expected funding cost, and total modeled cost. `selected` is the lowest-cost candidate on the configured grid.
+
+### `POST /api/backtest`
+
+Accepts the model assumptions plus an `actual_cash` array containing one daily realized closing cash balance per forecast day. Include `forecast_points` for a true archived-forecast backtest. Each forecast row must have a sequential integer `day` and validated `p05`, `median`, and `p95` values.
+
+```json
+{
+  "currency": "INR",
+  "horizon_days": 3,
+  "simulations": 100,
+  "actual_cash": [44000000, 43800000, 44200000],
+  "forecast_points": [
+    {"day": 1, "p05": 43000000, "median": 44000000, "p95": 45000000},
+    {"day": 2, "p05": 42900000, "median": 43900000, "p95": 44900000},
+    {"day": 3, "p05": 43100000, "median": 44100000, "p95": 45100000}
+  ]
+}
+```
+
+When `forecast_points` is supplied, TREASURE compares actuals with those archived percentiles. When it is omitted, the API creates a fresh seeded model simulation and labels the output as a calibration diagnostic, not an archived point-in-time backtest. The response includes MAE, RMSE, forecast-minus-actual bias, MAPE/sMAPE where defined, P95 absolute error, empirical 90% interval coverage, coverage gap, lower/upper exception counts and rates, quantile pinball losses, and daily exception records. Fewer than 30 observations are always labeled insufficient sample.
 
 ### Input limits
 
@@ -155,7 +179,7 @@ python -m compileall -q main.py src tests
 python -m unittest discover -s tests -v
 ```
 
-The test suite covers input validation and policy bounds, deterministic simulation, first-breach timing, survival/ladder metrics, multi-scenario evaluation, reverse-stress reproducibility, policy checks, reserve-frontier selection, API dispatch, local HTTP routes, and security headers.
+The test suite covers input validation and policy bounds, deterministic simulation, first-breach timing, survival/ladder metrics, multi-scenario evaluation, reverse-stress reproducibility, policy checks, reserve-frontier selection, backtest validation and error metrics, archived-forecast interval coverage, API dispatch, local HTTP routes, and security headers.
 
 GitHub Actions runs compile checks and the test suite on Python 3.11, 3.12, and 3.13 for pushes and pull requests targeting `main`.
 
@@ -177,11 +201,11 @@ Browser UI (HTML / CSS / JavaScript)
              │ same-origin JSON
              ▼
      Python HTTP server
-       ┌─────┴─────┐
-       ▼           ▼
-  Monte Carlo   Reserve optimizer
-  cash engine   cost frontier
-       └─────┬─────┘
+       ┌─────┼───────────┐
+       ▼     ▼           ▼
+  Monte Carlo  Reserve   Backtesting
+  cash engine  optimizer  metrics
+       └─────┬───────────┘
              ▼
        Validated assumptions
 ```
@@ -210,4 +234,4 @@ The system is intentionally stateless. It does not persist submitted assumptions
 
 ## Project status
 
-The application is a local, self-contained decision-support prototype with automated tests and a CI workflow. Production integration, independent model validation, authentication, audit logging, live data ingestion, and deployment to a managed environment are intentionally not represented as completed features.
+The application is a local, self-contained decision-support workbench with automated tests and a CI workflow. Backtesting is only meaningful when archived forecast percentiles and realized observations are date-aligned and use the same currency/reporting perimeter. The actual-only API mode is explicitly labeled as a freshly seeded calibration diagnostic, not archived out-of-sample validation. Production integration, independent model validation, authentication, audit logging, live data ingestion, and deployment to a managed environment are intentionally not represented as completed features.

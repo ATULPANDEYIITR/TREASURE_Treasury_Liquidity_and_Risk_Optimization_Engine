@@ -63,3 +63,22 @@ The dashboard's CSV export uses a rectangular record schema with `record_type` v
 - Scenario assumptions are transparent sensitivity inputs; no empirical calibration is claimed.
 - Do not use the model as LCR/NSFR, a regulatory return, a bank statement reconciliation, or an ALM engine.
 - Backtest forecasts against actual cash flows and independently validate the distribution, dependencies, limits, funding treatment, and event calendars before production use.
+
+
+## Historical forecast backtesting (1.2.0)
+
+The backtesting API compares one realized closing-cash observation per forecast day against a daily forecast distribution. For a proper historical backtest, retain the P05/median/P95 forecast produced by the dashboard, export the forecast template, fill the `actual_cash` column after the corresponding days have elapsed, and upload the completed file. This preserves the forecast as it was issued rather than regenerating it after outcomes are known.
+
+The archived file schema is:
+
+```csv
+day,actual_cash,forecast_p05,forecast_median,forecast_p95,currency
+1,44000000,43000000,44000000,45000000,INR
+2,43800000,42900000,43900000,44900000,INR
+```
+
+Rows must be sequential, complete for the selected horizon, finite, within supported monetary limits, and expressed in the same currency and reporting perimeter. Values are raw numeric amounts without currency symbols or thousands separators; the CSV currency column must match the active model currency. Each row must satisfy `forecast_p05 <= forecast_median <= forecast_p95`. The API also accepts a `day,actual_cash`-only file; in that case it creates a fresh seeded forecast and labels the output as a model calibration diagnostic, not an archived forecast backtest.
+
+Metrics include mean absolute error (MAE), root mean squared error (RMSE), mean forecast-minus-actual bias, MAPE and sMAPE where denominators are defined, the 95th percentile absolute error, empirical 90% interval coverage, coverage gap, lower/upper exception counts and rates, and P05/P50/P95 pinball loss. Fewer than 30 observations are labeled insufficient sample. The 85%-95% interval coverage band is a simple review heuristic, not a formal statistical acceptance test.
+
+Backtesting data is held in memory for the request and is not written to disk. It is not a complete time-series rolling-origin validation framework, a regulatory traffic-light backtest, or proof of forecast stability. Use multiple forecast vintages and regimes before using the results for model governance.

@@ -23,7 +23,7 @@ const DEFAULTS = Object.freeze({
   currency: "INR"
 });
 
-const state = { analysis: null, optimization: null, running: false, toastTimer: null };
+const state = { analysis: null, optimization: null, backtest: null, running: false, backtesting: false, toastTimer: null };
 const $ = (selector) => document.querySelector(selector);
 const form = $("#assumptionsForm");
 
@@ -266,10 +266,19 @@ async function runAnalysis(event) {
     return;
   }
   const payload = readAssumptions();
+  state.backtest = null;
+  $("#templateButton").disabled = true;
+  $("#backtestButton").disabled = true;
+  $("#backtestExportButton").disabled = true;
+  $("#backtestMetrics").innerHTML = ["MEAN ABSOLUTE ERROR", "ROOT MEAN SQUARED ERROR", "FORECAST BIAS", "90% INTERVAL COVERAGE", "P95 ABSOLUTE ERROR", "MAPE", "SMAPE", "MEDIAN PINBALL LOSS"].map((label) => `<div class="backtest-metric"><span>${label}</span><strong>—</strong></div>`).join("");
+  $("#backtestRows").innerHTML = `<tr><td colspan="6" class="empty-cell">Run a backtest to populate daily exception details.</td></tr>`;
+  $("#backtestStatus").textContent = "Forecast refreshed. Choose an actual cash CSV to validate this run.";
   setLoading(true);
   try {
     const analysis = await postJson("/api/simulate", payload);
     state.analysis = analysis;
+    $("#templateButton").disabled = false;
+    $("#backtestButton").disabled = !$("#backtestFile").files?.length;
     renderSnapshot(analysis);
     const optimization = await postJson("/api/optimize", payload);
     state.optimization = optimization;
@@ -280,6 +289,224 @@ async function runAnalysis(event) {
   } finally {
     setLoading(false);
   }
+}
+
+function parseCsvRows(source) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const text = String(source).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        cell += character;
+      }
+    } else if (character === '"') {
+      if (cell.length > 0) throw new Error("CSV contains an unexpected quote in an unquoted field.");
+      quoted = true;
+    } else if (character === ",") {
+      row.push(cell.trim());
+      cell = "";
+    } else if (character === "\n") {
+      row.push(cell.trim());
+      if (row.some((value) => value !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += character;
+    }
+  }
+  if (quoted) throw new Error("CSV contains an unterminated quoted field.");
+  row.push(cell.trim());
+  if (row.some((value) => value !== "")) rows.push(row);
+  return rows;
+}
+
+function renderBacktest(result) {
+  state.backtest = result;
+  const metrics = result.metrics;
+  const badgeClass = result.status === "within_calibration_band" ? "passed" : result.status === "coverage_review" ? "failed" : "pending";
+  const summary = [
+    ["MEAN ABSOLUTE ERROR", money(metrics.mae, result.currency)],
+    ["ROOT MEAN SQUARED ERROR", money(metrics.rmse, result.currency)],
+    ["FORECAST BIAS", money(metrics.mean_error_forecast_minus_actual, result.currency)],
+    ["90% INTERVAL COVERAGE", percentage(metrics.interval_90_coverage)],
+    ["P95 ABSOLUTE ERROR", money(metrics.p95_absolute_error, result.currency)],
+    ["MAPE", metrics.mape_percent === null ? "n/a" : `${metrics.mape_percent.toFixed(2)}%`],
+    ["SMAPE", metrics.smape_percent === null ? "n/a" : `${metrics.smape_percent.toFixed(2)}%`],
+    ["MEDIAN PINBALL LOSS", money(metrics.pinball_loss_p50, result.currency)]
+  ];
+  $("#backtestMetrics").innerHTML = summary.map(([label, value]) => `<div class="backtest-metric"><span>${escapeXml(label)}</span><strong>${escapeXml(value)}</strong></div>`).join("");
+  const sourceLabel = result.forecast_source === "uploaded_historical_forecast" ? "ARCHIVED FORECAST" : "SEEDED MODEL DIAGNOSTIC";
+  $("#backtestStatus").innerHTML = `<span class="backtest-badge ${badgeClass}">${escapeXml(result.status_label)}</span><span class="backtest-source">${sourceLabel}</span><span>${result.sample_size} observations · ${metrics.lower_exception_count} lower exceptions · ${metrics.upper_exception_count} upper exceptions · coverage gap ${metrics.coverage_gap_percentage_points > 0 ? "+" : ""}${metrics.coverage_gap_percentage_points.toFixed(2)} pp</span>`;
+  $("#backtestInterpretation").textContent = result.interpretation;
+  $("#backtestExportButton").disabled = false;
+  $("#backtestRows").innerHTML = result.daily_results.map((item) => {
+    const direction = item.exception_direction;
+    const exceptionLabel = direction === "lower" ? "BELOW P05" : direction === "upper" ? "ABOVE P95" : "IN RANGE";
+    const rowClass = direction ? `backtest-exception ${direction}` : "";
+    return `<tr class="${rowClass}">
+      <td>${item.day}</td>
+      <td>${escapeXml(money(item.actual_cash, result.currency))}</td>
+      <td>${escapeXml(money(item.forecast_median, result.currency))}</td>
+      <td>${escapeXml(money(item.forecast_p05, result.currency))} – ${escapeXml(money(item.forecast_p95, result.currency))}</td>
+      <td>${escapeXml(money(item.absolute_error, result.currency))}</td>
+      <td>${exceptionLabel}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function runBacktest() {
+  if (state.backtesting) return;
+  if (!state.analysis) {
+    showToast("Run the liquidity forecast before backtesting actual cash.", true);
+    return;
+  }
+  const file = $("#backtestFile").files?.[0];
+  if (!file) {
+    showToast("Choose a historical cash CSV file first.", true);
+    return;
+  }
+  if (file.size > 65_536) {
+    showToast("CSV file exceeds the 64 KiB upload limit.", true);
+    return;
+  }
+
+  const button = $("#backtestButton");
+  const status = $("#backtestStatus");
+  state.backtesting = true;
+  button.disabled = true;
+  button.textContent = "Validating actuals…";
+  status.textContent = "Reading and validating daily observations…";
+  try {
+    const rows = parseCsvRows(await file.text());
+    if (rows.length < 2) throw new Error("CSV must contain a header and at least one data row.");
+    const header = rows[0].map((value) => value.toLowerCase());
+    const dayIndex = header.indexOf("day");
+    const actualIndex = header.indexOf("actual_cash");
+    const forecastColumns = ["forecast_p05", "forecast_median", "forecast_p95"];
+    const forecastIndexes = forecastColumns.map((name) => header.indexOf(name));
+    const currencyIndex = header.indexOf("currency");
+    const suppliedForecast = forecastIndexes.every((index) => index >= 0);
+    const partialForecast = forecastIndexes.some((index) => index >= 0) && !suppliedForecast;
+    if (dayIndex < 0 || actualIndex < 0) throw new Error("CSV header must contain day and actual_cash columns.");
+    if (partialForecast) throw new Error("For archived forecast backtesting, include all three columns: forecast_p05, forecast_median and forecast_p95.");
+    if (suppliedForecast && currencyIndex < 0) throw new Error("Archived forecast templates must include the currency column.");
+    const expectedDays = state.analysis.assumptions.horizon_days;
+    const observations = rows.slice(1);
+    if (observations.length !== expectedDays) {
+      throw new Error(`Expected exactly ${expectedDays} daily rows for this forecast; received ${observations.length}.`);
+    }
+    const actualCash = observations.map((row, index) => {
+      const dayText = row[dayIndex];
+      const actualText = row[actualIndex];
+      const day = Number(dayText);
+      const value = Number(actualText);
+      if (dayText === "" || !Number.isInteger(day) || day !== index + 1) {
+        throw new Error(`Day column must be sequential from 1. Row ${index + 2} should contain day ${index + 1}.`);
+      }
+      if (actualText === "" || !Number.isFinite(value)) {
+        throw new Error(`actual_cash on day ${index + 1} must be a finite number.`);
+      }
+      if (currencyIndex >= 0 && row[currencyIndex] !== state.analysis.currency) {
+        throw new Error(`Currency on day ${index + 1} must match the active forecast currency (${state.analysis.currency}).`);
+      }
+      if (Math.abs(value) > 1_000_000_000_000) {
+        throw new Error(`actual_cash on day ${index + 1} exceeds the supported monetary range.`);
+      }
+      return value;
+    });
+    const forecastPoints = suppliedForecast ? observations.map((row, index) => {
+      const point = { day: index + 1 };
+      for (const [key, columnIndex] of [["p05", forecastIndexes[0]], ["median", forecastIndexes[1]], ["p95", forecastIndexes[2]]]) {
+        const cell = row[columnIndex];
+        const value = Number(cell);
+        if (cell === "" || !Number.isFinite(value) || Math.abs(value) > 1_000_000_000_000) {
+          throw new Error(`${forecastColumns[forecastIndexes.indexOf(columnIndex)]} on day ${index + 1} must be a finite supported number.`);
+        }
+        point[key] = value;
+      }
+      if (!(point.p05 <= point.median && point.median <= point.p95)) {
+        throw new Error(`Forecast percentiles must satisfy P05 ≤ median ≤ P95 on day ${index + 1}.`);
+      }
+      return point;
+    }) : null;
+    button.textContent = "Running backtest…";
+    status.textContent = suppliedForecast
+      ? "Comparing realized cash with the archived forecast percentiles…"
+      : "Recreating the seeded forecast for a model calibration diagnostic…";
+    const result = await postJson("/api/backtest", {
+      ...state.analysis.assumptions,
+      actual_cash: actualCash,
+      ...(forecastPoints ? { forecast_points: forecastPoints } : {})
+    });
+    renderBacktest(result);
+    showToast("Historical forecast backtest completed.");
+  } catch (error) {
+    status.textContent = error.message || "Backtesting could not be completed.";
+    showToast(error.message || "Backtesting could not be completed.", true);
+  } finally {
+    state.backtesting = false;
+    button.disabled = !state.analysis || !$("#backtestFile").files?.length;
+    button.textContent = "Run backtest";
+  }
+}
+
+function exportBacktestReport() {
+  if (!state.backtest) {
+    showToast("Run a backtest before exporting its report.", true);
+    return;
+  }
+  const result = state.backtest;
+  const metricRows = Object.entries(result.metrics).map(([name, value]) => ["metric", name, value ?? "", result.currency]);
+  const rows = [["record_type", "day", "actual_cash", "forecast_p05", "forecast_median", "forecast_p95", "absolute_error", "within_90_percent_interval", "exception_direction", "currency"]];
+  rows.push(...metricRows.map(([type, name, value, currency]) => [type, name, value, "", "", "", "", "", "", currency]));
+  for (const item of result.daily_results) {
+    rows.push(["daily_backtest", item.day, item.actual_cash, item.forecast_p05, item.forecast_median, item.forecast_p95, item.absolute_error, item.within_90_percent_interval, item.exception_direction || "", result.currency]);
+  }
+  const csv = rows.map((row) => row.map((value) => {
+    const text = String(value);
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }).join(",")).join("\n");
+  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `treasure-backtest-report-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast("Backtest metrics and daily exception report exported.");
+}
+
+function exportBacktestTemplate() {
+  if (!state.analysis) {
+    showToast("Run the liquidity forecast before exporting a backtest template.", true);
+    return;
+  }
+  const rows = [["day", "actual_cash", "forecast_p05", "forecast_median", "forecast_p95", "currency"]];
+  for (const point of state.analysis.base.daily_percentiles) {
+    rows.push([point.day, "", point.p05, point.median, point.p95, state.analysis.currency]);
+  }
+  const csv = rows.map((row) => row.join(",")).join("\n");
+  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `treasure-backtest-template-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast("Forecast template exported. Fill actual_cash and upload it to run a historical backtest.");
 }
 
 function exportCsv() {
@@ -324,6 +551,15 @@ function syncControlStrip() {
 form.addEventListener("submit", runAnalysis);
 $("#runButton").addEventListener("click", runAnalysis);
 $("#exportButton").addEventListener("click", exportCsv);
+$("#backtestButton").addEventListener("click", runBacktest);
+$("#templateButton").addEventListener("click", exportBacktestTemplate);
+$("#backtestExportButton").addEventListener("click", exportBacktestReport);
+$("#backtestFile").addEventListener("change", () => {
+  $("#backtestButton").disabled = !state.analysis || !$("#backtestFile").files?.length;
+  if ($("#backtestFile").files?.length) {
+    $("#backtestStatus").textContent = `Selected ${$("#backtestFile").files[0].name}. Run the backtest to compare realized cash with archived forecast percentiles when supplied.`;
+  }
+});
 form.addEventListener("input", (event) => {
   if (event.target.name === "horizon_days" || event.target.name === "simulations") syncControlStrip();
 });

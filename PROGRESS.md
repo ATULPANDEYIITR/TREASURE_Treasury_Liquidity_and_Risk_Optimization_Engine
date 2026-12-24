@@ -1,65 +1,60 @@
 # TREASURE progress log
 
-## Current state
+## Current development state
 
-TREASURE 1.1.0 advanced liquidity-risk analytics is published on the default branch `main` in commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0`. GitHub confirms this commit is the current branch head and the expected 35-entry repository tree is present. The original starter baseline remains on `backup-before-agent`; the 1.0.0 application state is preserved on `backup-before-advanced-risk`.
+TREASURE 1.1.0 advanced-risk analytics is already published on `main`. The current working tree adds version 1.2.0 historical forecast validation/backtesting on top of that release. The pre-backtesting state is preserved on `backup-before-backtesting`, created at commit `b3253db5857f06108a91c4752fed708627025c16`.
 
 ## Completed in 1.0.0
 
 - Replaced the starter placeholder with a validated Python treasury liquidity engine.
-- Added seeded Monte Carlo daily cash-flow simulations, base and policy stress cases, liquidity percentiles, buffer-breach and insolvency probabilities, expected shortfall and tail shortfall.
-- Added cash-buffer cost-grid optimization.
-- Added a responsive browser dashboard with SVG liquidity charts, scenario comparison, reserve frontier, currency formatting, and CSV export.
-- Added local JSON APIs, input bounds, static asset allowlisting, response security headers, and loopback-only default binding.
-- Added standard-library tests, GitHub Actions CI for Python 3.11/3.12/3.13, Docker packaging, `.env.example`, README, plan, changelog, and model/architecture docs.
-- Hosted CI run `51501736923` passed on Python 3.11, 3.12, and 3.13 for the 1.0.0 application source. The CI-concurrency correction run `51501931982` also passed for all three supported versions.
+- Added seeded Monte Carlo daily cash-flow simulations, base/stress scenarios, liquidity percentiles, policy-buffer breach and insolvency probabilities, expected shortfall, and tail shortfall.
+- Added incremental cash-buffer optimization and a responsive dashboard with liquidity charts, scenario comparison, reserve frontier, CSV export, and local JSON endpoints.
+- Added input bounds, security headers, loopback-only defaults, unit/HTTP integration tests, CI, Docker packaging, and operating/model documentation.
+- Hosted CI matrix passed on Python 3.11, 3.12, and 3.13 for the 1.0.0 application source.
 
-## Completed in 1.1.0 advanced-risk development
+## Completed in 1.1.0
 
-- Added a scenario library with policy stress, severe liquidity squeeze, inflow disruption, and outflow spike. Common random numbers support comparisons against the same daily shock paths.
-- Added path-level first buffer-breach and insolvency days, right-censored survival measures, survival probabilities, and a standard liquidity ladder (1/7/14/30/60/90-day buckets clipped to the selected horizon).
-- Added configurable controls for maximum buffer-breach probability, maximum insolvency probability, minimum survival days, and minimum survival probability.
-- Added fail-closed policy behavior when the requested survival day is beyond the selected forecast horizon; the control is not assessed and is marked as a breach rather than passed.
-- Added reverse-stress bisection to estimate the minimum joint inflow haircut/outflow multiplier reaching the buffer-breach threshold. Volatility and random shocks remain fixed so cash paths are monotonic in severity.
-- Added scenario deltas versus base case, a policy guardrail dashboard, reverse-stress readout, scenario matrix, time-bucket ladder, and a multi-section CSV report.
-- Advanced the application/API version to `1.1.0` and added `docs/ADVANCED_RISK_ANALYTICS.md`.
-- Expanded the test suite to 39 tests, including policy bounds, survival behavior, scenario comparisons, reverse-stress boundary conditions, pathwise monotonicity, and API/dashboard integration.
-- Published the 21 changed/new source, UI, test and documentation files directly to `main` in commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` using a non-force expected-head update.
+- Added policy/severe/inflow-disruption/outflow-spike stress scenarios using common random numbers.
+- Added path-level first breach timing, right-censored liquidity survival, cumulative survival probability, and a bucketed liquidity ladder.
+- Added configurable buffer-breach, insolvency, and survival guardrails, including fail-closed handling of an unassessable survival horizon.
+- Added monotonic reverse-stress bisection and scenario/policy/risk dashboard surfaces.
+- Published the advanced-risk release in commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` and updated delivery status in `b3253db5857f06108a91c4752fed708627025c16`.
+- Preserved the pre-advanced state on `backup-before-advanced-risk` and the pre-backtesting state on `backup-before-backtesting`.
 
-## Local verification for 1.1.0
+## Completed locally for 1.2.0
+
+- Added `src/backtesting.py` with strict validation for realized cash and optional archived daily forecast percentiles.
+- Added `POST /api/backtest`; it calculates MAE, RMSE, forecast-minus-actual bias, MAPE/sMAPE where defined, P95 absolute error, 90% interval coverage, coverage gap, lower/upper exceptions, and P05/P50/P95 quantile pinball losses.
+- Added an archived forecast template download. Users can fill `actual_cash` and upload the same template to compare realized cash against the stored point-in-time P05/median/P95 forecast.
+- Added a second explicitly labeled mode for actual-only files. It compares those observations with a fresh seeded simulation and is labeled a calibration diagnostic, not an archived out-of-sample backtest.
+- Added CSV parser validation, exact sequential-day/horizon checks, finite/range checks, percentile-order checks, a daily exception table, five summary metrics, and a dedicated backtest report export.
+- Advanced the package, health endpoint, response and UI version to 1.2.0.
+- Updated README, changelog, plan, architecture, and advanced-risk/backtesting documentation.
+- Expanded the regression suite to **65 passing tests**, including archived-forecast validation and actual HTTP requests to `/api/backtest`.
+
+## Local verification in this workspace
 
 - `python -m compileall -q main.py src tests` passed.
-- `python -m unittest discover -s tests -v` passed **39 tests**.
-- `node --check web/app.js` passed.
-- Static dashboard inspection found no duplicate IDs, no missing JavaScript-selected IDs, and no missing assumption controls.
-- Default local analysis returned four scenarios, three policy checks, reverse-stress output, and six liquidity buckets in approximately 3.0 seconds. Reserve optimization completed in approximately 0.24 seconds in this execution environment.
-- The test suite includes actual local HTTP requests for the dashboard, health endpoint, and simulation API.
-- Secret-pattern scan returned no matching private-key or common GitHub/AWS credential patterns before publication.
+- `python -m unittest discover -s tests -v` passed **65 tests** after the final code/UI/documentation changes.
+- `node --check web/app.js` passed after the backtesting report-export and template changes.
+- The CSV parser smoke test passed BOM, CRLF, and quoted-comma input.
+- Static dashboard audit found 47 unique HTML IDs, no duplicate IDs, 39 JavaScript selectors with no missing targets, and all 20 model assumption controls.
+- Tests cover validation, metrics, scenario and policy logic, archived forecast percentile order, sequential days, API dispatch, real local HTTP endpoints, and dashboard controls.
+- The backtesting endpoint stores no uploaded data; the stateless server computes a response in memory only.
 
-## Hosted CI state
+## Backtesting interpretation boundaries
 
-- Advanced-risk commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` triggered Actions run `51503536661`.
-- The Python 3.11, 3.12, and 3.13 jobs were queued at the most recent check. Hosted verification is pending; do not mark this commit green until each matrix job completes successfully.
-- The commit-specific concurrency policy remains enabled with `cancel-in-progress: false` and a 15-minute per-job timeout.
+- A genuine historical backtest requires the uploaded archived forecast percentiles and realized cash to refer to the same sequential days, currency, and reporting perimeter. Export the forecast template at forecast issuance and populate actuals after those days have elapsed.
+- An actual-only input omits the archived forecast; TREASURE regenerates a seeded simulation from current assumptions. Its output must be treated as a calibration diagnostic, not as a point-in-time out-of-sample backtest.
+- The 85%-95% 90%-interval coverage band is a simple review heuristic. Fewer than 30 observations are marked insufficient sample. Neither label constitutes a formal statistical acceptance test.
+- The system does not retain forecast vintages or actuals on disk and does not yet implement rolling-origin backtesting, backtest persistence, account-level history, or automated model recalibration.
 
-## Model safeguards and limitations
+## Publication and remaining verification
 
-- Scenario severities are transparent deterministic sensitivity assumptions; they are not calibrated event probabilities.
-- Policy thresholds are example user inputs; they are not automatically regulatory, bank-specific, or board-approved limits.
-- Reverse stress holds volatility fixed to preserve monotonicity; its bisection result is approximate and limited to a severity ceiling of four.
-- Monetary inputs use one selected currency; the UI formats currency but does not convert FX.
-- Live bank feeds, settlement calendars, legal-entity/account structures, committed facilities, historical backtesting, and model calibration are not implemented.
-
-## Remaining verification / blockers
-
-- Verify hosted CI run `51503536661` and remediate any actual failure without weakening tests.
-- A fresh `git clone` remains unavailable from this execution environment because outbound DNS/network access to GitHub is unavailable; remote tree and file contents were verified through GitHub.
+- Final pre-publication verification passed: compile, JavaScript syntax, 65 unit/integration tests, UI integrity audit, two backtest modes through the API, 90-day backtest performance check (about 0.24 seconds for a fresh seeded diagnostic), and a credential-pattern scan with no matches.
+- The remote `main` head and `backup-before-backtesting` both still equal `b3253db5857f06108a91c4752fed708627025c16`; publication can use a non-force expected-head update.
+- Verify the hosted Python 3.11/3.12/3.13 Actions matrix after the 1.2.0 push. Do not mark it green until all jobs complete successfully.
+- A fresh `git clone` remains unavailable from this execution environment because outbound DNS/network access to GitHub is unavailable; repository file and Git ref operations are available through the GitHub connection.
 - Managed deployment remains unavailable: no Vercel teams/projects or approved target/credentials were connected. No paid resource was created.
-- No release tag was created because the available GitHub connection does not expose a tag-creation action.
-- Docker configuration exists, but Docker CLI is not installed in this execution environment, so a local image build was not run.
-
-## Next steps
-
-1. Verify the 1.1.0 Python 3.11/3.12/3.13 hosted matrix.
-2. Perform fresh clone-based README verification where outbound GitHub access is available.
-3. Add an approved data adapter and forecast-backtesting layer only after a source-data owner, schema, privacy boundary, and deployment target are established.
+- No release tag will be created unless a supported tag-creation path is available.
+- Docker configuration exists, but Docker CLI is not installed in this execution environment, so a local image build cannot be performed here.

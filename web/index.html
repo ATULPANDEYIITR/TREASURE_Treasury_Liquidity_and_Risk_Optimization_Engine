@@ -34,7 +34,7 @@
   <main class="page-shell">
     <section class="hero" id="overview">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.0</span></div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.2</span></div>
         <h1>See the liquidity risk<br><em>before it reaches you.</em></h1>
         <p>Model cash-flow uncertainty, pressure-test adverse conditions and size the reserve that balances resilience with carry cost.</p>
       </div>
@@ -145,8 +145,47 @@
       </article>
     </section>
 
+    <section class="section-heading backtest-heading" id="backtesting">
+      <div><span class="section-index">05 / FORECAST VALIDATION</span><h2>Backtest against realized cash</h2></div>
+      <span class="section-note">HISTORICAL FORECAST ACCURACY</span>
+    </section>
+    <section class="panel backtest-panel" aria-labelledby="backtestTitle">
+      <div class="backtest-toolbar">
+        <div class="backtest-description">
+          <span class="section-index">REALIZED CASH OBSERVATIONS</span>
+          <h2 id="backtestTitle">Measure forecast error and interval coverage</h2>
+          <p>For a true historical backtest, download the forecast template, fill actual_cash, and upload the completed file. The archived P05/median/P95 forecast stays paired with its realized day. A day/actual_cash-only file instead runs a fresh seeded calibration diagnostic.</p>
+          <code class="csv-format">day,actual_cash,forecast_p05,forecast_median,forecast_p95,currency</code>
+        </div>
+        <div class="backtest-upload">
+          <label class="field" for="backtestFile"><span>Historical actuals CSV</span><input id="backtestFile" type="file" accept=".csv,text/csv" aria-describedby="backtestFileHelp"></label>
+          <small id="backtestFileHelp" class="upload-help">Sequential days 1 to the selected forecast horizon; raw numbers, matching currency; maximum 365 rows.</small>
+          <button class="secondary-action" id="templateButton" type="button" disabled>Download forecast template</button>
+          <button class="run-button" id="backtestButton" type="button" disabled>Run backtest</button>
+        </div>
+      </div>
+      <div class="backtest-status" id="backtestStatus" role="status" aria-live="polite">Run a forecast, choose a CSV file and compare realized cash with archived or seeded 90% forecast intervals.</div>
+      <div class="backtest-metrics" id="backtestMetrics" aria-live="polite">
+        <div class="backtest-metric"><span>MEAN ABSOLUTE ERROR</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>ROOT MEAN SQUARED ERROR</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>FORECAST BIAS</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>90% INTERVAL COVERAGE</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>P95 ABSOLUTE ERROR</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>MAPE</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>SMAPE</span><strong>—</strong></div>
+        <div class="backtest-metric"><span>MEDIAN PINBALL LOSS</span><strong>—</strong></div>
+      </div>
+      <div class="backtest-report-actions"><div class="backtest-interpretation" id="backtestInterpretation">Backtest results will include sample size, lower/upper exceptions, calibration diagnostics and daily error records.</div><button class="secondary-action" id="backtestExportButton" type="button" disabled>Export backtest report</button></div>
+      <div class="table-wrap backtest-table-wrap">
+        <table class="data-table backtest-table">
+          <thead><tr><th>Day</th><th>Actual cash</th><th>Forecast median</th><th>90% interval</th><th>Absolute error</th><th>Exception</th></tr></thead>
+          <tbody id="backtestRows"><tr><td colspan="6" class="empty-cell">No backtest results yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="section-heading assumptions-heading" id="assumptions">
-      <div><span class="section-index">05 / MODEL INPUTS</span><h2>Shape the treasury scenario</h2></div>
+      <div><span class="section-index">06 / MODEL INPUTS</span><h2>Shape the treasury scenario</h2></div>
       <span class="section-note">ALL AMOUNTS IN SELECTED CURRENCY</span>
     </section>
 
@@ -197,7 +236,7 @@
     </form>
 
     <section class="section-heading optimization-heading" id="optimization">
-      <div><span class="section-index">06 / RESERVE STRATEGY</span><h2>Find the efficient buffer</h2></div>
+      <div><span class="section-index">07 / RESERVE STRATEGY</span><h2>Find the efficient buffer</h2></div>
       <span class="section-note">STRESS-CASE COST FRONTIER</span>
     </section>
     <section class="optimization-grid">

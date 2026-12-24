@@ -194,7 +194,7 @@ def run_analysis(assumptions: TreasuryAssumptions) -> dict[str, Any]:
     policy_stress = simulate_scenario(assumptions, stressed=True, scenario_name="policy_stress")
     advanced = run_advanced_analytics(assumptions, base, policy_stress)
     return {
-        "model_version": "1.1.0",
+        "model_version": "1.2.0",
         "currency": assumptions.currency,
         "assumptions": assumptions.to_dict(),
         "base": base["public"],

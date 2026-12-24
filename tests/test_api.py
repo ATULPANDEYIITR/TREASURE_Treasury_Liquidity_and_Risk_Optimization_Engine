@@ -15,7 +15,7 @@ class ApiDispatchTests(unittest.TestCase):
         status, body = dispatch_api("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.1.0")
+        self.assertEqual(body["version"], "1.2.0")
 
     def test_unknown_endpoint(self) -> None:
         status, body = dispatch_api("/api/does-not-exist")
@@ -38,6 +38,51 @@ class ApiDispatchTests(unittest.TestCase):
         self.assertIn("risk_controls", body)
         self.assertIn("reverse_stress", body)
         self.assertTrue(body["base"]["liquidity_ladder"])
+
+    def test_backtest_endpoint_returns_forecast_accuracy_metrics(self) -> None:
+        status, body = dispatch_api("/api/backtest", {
+            "horizon_days": 5, "simulations": 100, "actual_cash": [44_000_000] * 5,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(body["model_version"], "1.2.0")
+        self.assertEqual(body["sample_size"], 5)
+        self.assertEqual(body["forecast_source"], "current_seeded_model_simulation")
+        self.assertIn("rmse", body["metrics"])
+        self.assertEqual(len(body["daily_results"]), 5)
+
+    def test_backtest_endpoint_accepts_archived_forecast_percentiles(self) -> None:
+        status, body = dispatch_api("/api/backtest", {
+            "horizon_days": 3, "simulations": 100, "actual_cash": [100, 101, 102],
+            "forecast_points": [
+                {"day": 1, "p05": 90, "median": 100, "p95": 110},
+                {"day": 2, "p05": 91, "median": 101, "p95": 111},
+                {"day": 3, "p05": 92, "median": 102, "p95": 112},
+            ],
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(body["forecast_source"], "uploaded_historical_forecast")
+        self.assertEqual(body["metrics"]["interval_90_coverage"], 1.0)
+
+    def test_backtest_endpoint_rejects_partial_or_invalid_archived_forecast(self) -> None:
+        status, body = dispatch_api("/api/backtest", {
+            "horizon_days": 2, "simulations": 100, "actual_cash": [100, 101],
+            "forecast_points": [{"day": 1, "p05": 90, "median": 100, "p95": 110}],
+        })
+        self.assertEqual(status, 400)
+        self.assertIn("forecast_points", body["details"])
+
+    def test_backtest_endpoint_rejects_incorrect_observation_count(self) -> None:
+        status, body = dispatch_api("/api/backtest", {
+            "horizon_days": 5, "simulations": 100, "actual_cash": [44_000_000] * 4,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "validation_error")
+        self.assertIn("actual_cash", body["details"])
+
+    def test_backtest_endpoint_requires_actual_cash(self) -> None:
+        status, body = dispatch_api("/api/backtest", {"horizon_days": 5, "simulations": 100})
+        self.assertEqual(status, 400)
+        self.assertIn("actual_cash", body["details"])
 
     def test_optimization_endpoint_returns_selected_reserve(self) -> None:
         status, body = dispatch_api("/api/optimize", {
@@ -70,6 +115,11 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertIn('id="risk-intelligence"', html)
             self.assertIn('name="max_buffer_breach_probability"', html)
             self.assertIn('id="scenarioRows"', html)
+            self.assertIn('id="backtestFile"', html)
+            self.assertIn('id="backtestButton"', html)
+            self.assertIn('id="templateButton"', html)
+            self.assertIn('id="backtestExportButton"', html)
+            self.assertIn('forecast_p05,forecast_median,forecast_p95', html)
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
 
@@ -77,13 +127,40 @@ class HttpIntegrationTests(unittest.TestCase):
         with urlopen(self.base_url + "/api/health", timeout=3) as response:
             body = json.loads(response.read().decode("utf-8"))
             self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.1.0")
+        self.assertEqual(body["version"], "1.2.0")
 
     def test_json_api_rejects_unsupported_content_type(self) -> None:
         request = Request(self.base_url + "/api/simulate", data=b"{}", headers={"Content-Type": "text/plain"}, method="POST")
         with self.assertRaises(HTTPError) as raised:
             urlopen(request, timeout=3)
         self.assertEqual(raised.exception.code, 415)
+
+    def test_json_api_returns_backtest_report(self) -> None:
+        payload = json.dumps({
+            "horizon_days": 3, "simulations": 100, "actual_cash": [44_000_000] * 3,
+        }).encode("utf-8")
+        request = Request(self.base_url + "/api/backtest", data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(request, timeout=5) as response:
+            body = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body["sample_size"], 3)
+            self.assertEqual(len(body["daily_results"]), 3)
+
+    def test_json_api_accepts_archived_forecast_percentiles(self) -> None:
+        payload = json.dumps({
+            "horizon_days": 2, "currency": "INR",
+            "actual_cash": [100, 105],
+            "forecast_points": [
+                {"day": 1, "p05": 90, "median": 100, "p95": 110},
+                {"day": 2, "p05": 95, "median": 105, "p95": 115},
+            ],
+        }).encode("utf-8")
+        request = Request(self.base_url + "/api/backtest", data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(request, timeout=3) as response:
+            body = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body["forecast_source"], "uploaded_historical_forecast")
+            self.assertEqual(body["metrics"]["interval_90_coverage"], 1.0)
 
     def test_json_api_returns_simulation(self) -> None:
         payload = json.dumps({"horizon_days": 3, "simulations": 100}).encode("utf-8")

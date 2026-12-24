@@ -7,6 +7,7 @@
 - `src/engine.py` simulates daily liquidity paths, first-breach timing, survival curves, and liquidity ladders.
 - `src/analytics.py` evaluates named stress scenarios, policy guardrails, and reverse-stress thresholds.
 - `src/optimization.py` evaluates candidate incremental buffers on one shared stressed sample set.
+- `src/backtesting.py` validates realized daily cash and archived forecast percentiles, then calculates error, coverage, exception, and quantile-loss metrics.
 - `src/server.py` exposes the JSON API and serves only the known dashboard assets.
 - `web/` contains the responsive dashboard and client-side rendering logic.
 - `tests/` contains standard-library unit and HTTP integration tests.
@@ -22,7 +23,7 @@
 
 ## State and data handling
 
-The service is stateless. It does not store requests or results on disk, connect to external financial systems, or issue payments. A fixed seed makes a given model run reproducible. The base and stress cases reuse the same random sequence to isolate the impact of the stress multipliers.
+The service is stateless. It does not store requests, uploaded actuals, or backtest results on disk, connect to external financial systems, or issue payments. A fixed seed makes a given model run reproducible. The base and stress cases reuse the same random sequence to isolate the impact of the stress multipliers.
 
 ## Trust boundaries
 
