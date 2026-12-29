@@ -1,1 +1,3 @@
-"""TREASURE treasury liquidity and risk optimization engine."""\n\n__version__ = "1.3.0"\n
+"""TREASURE treasury liquidity and risk optimization engine."""
+
+__version__ = "1.3.0"
