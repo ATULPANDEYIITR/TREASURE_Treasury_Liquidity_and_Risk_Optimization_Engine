@@ -14,7 +14,7 @@
 - **Reverse stress testing:** use a deterministic bisection search to approximate the smallest joint inflow haircut/outflow multiplier that reaches the configured buffer-breach limit.
 - **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
 - **Historical forecast backtesting:** compare actual daily closing cash with archived P05/median/P95 forecasts; measure MAE, RMSE, forecast bias, MAPE/sMAPE, P95 absolute error, 90% interval coverage, pinball loss, and lower/upper exceptions.
-- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, forecast-template download, backtesting diagnostics, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
+- **Interactive dashboard:** responsive midnight/teal/indigo UI, quick-adjust sliders, searchable command palette, keyboard navigation, scenario drill-down, persistent compact view, API readiness indicator, SVG liquidity range chart, policy monitor, reserve frontier, backtesting diagnostics, and CSV export.
 - **Local JSON API:** health, simulation, reserve optimization, and backtesting endpoints.
 - **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
 
@@ -56,6 +56,9 @@ python main.py
 ```
 
 ## Using the dashboard
+
+See the [Dashboard user guide](docs/USER_GUIDE.md) for the command palette, synchronized quick-adjust sliders, scenario inspector, compact view, mobile navigation, and keyboard accessibility.
+
 
 1. Review the opening cash and minimum cash buffer.
 2. Set expected daily inflows/outflows and their coefficients of variation (CV).

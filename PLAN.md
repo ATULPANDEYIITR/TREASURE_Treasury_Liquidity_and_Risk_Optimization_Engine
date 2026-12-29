@@ -65,3 +65,13 @@ Provide an archived forecast template, daily actual-cash upload, validated forec
 - [x] Extend HTTP, telemetry, and configuration tests.
 - [x] Add container build and readiness smoke validation to CI.
 - [ ] Configure authenticated TLS deployment and centralized monitoring after an approved host and deployment credentials are supplied.
+
+
+## Dashboard experience milestone
+
+- [x] Refresh the dashboard visual system with responsive layouts, clear contrast, focus states, and reduced-motion support.
+- [x] Add keyboard-accessible command palette and quick workspace navigation.
+- [x] Add synchronized sliders for core forecast and stress assumptions.
+- [x] Add scenario-row inspection and risk-detail summary.
+- [x] Add persistent compact-view preference and API readiness indicator.
+- [x] Add browser asset tests and dashboard usage documentation.

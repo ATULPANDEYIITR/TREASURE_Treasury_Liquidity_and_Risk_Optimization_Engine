@@ -196,7 +196,7 @@ function renderAdvancedRisk(analysis) {
 
   const scenarioRows = analysis.scenarios.map((scenario) => {
     const isSevere = scenario.id === "severe_liquidity";
-    return `<tr class="${isSevere ? "severe-row" : ""}">
+    return `<tr class="${isSevere ? "severe-row" : ""}" data-scenario-id="${escapeXml(scenario.id)}" tabindex="0" aria-selected="false" aria-label="Inspect ${escapeXml(scenario.name)} scenario">
       <td><strong>${escapeXml(scenario.name)}</strong><small>${escapeXml(scenario.description)}</small></td>
       <td>${(scenario.inflow_haircut * 100).toFixed(0)}%</td>
       <td>${Number(scenario.outflow_multiplier).toFixed(2)}×</td>
@@ -283,6 +283,7 @@ async function runAnalysis(event) {
     const optimization = await postJson("/api/optimize", payload);
     state.optimization = optimization;
     renderOptimization(optimization);
+    document.dispatchEvent(new CustomEvent("treasure:analysis-rendered", { detail: { analysis, optimization } }));
     showToast("Liquidity forecast and reserve frontier updated.");
   } catch (error) {
     showToast(error.message || "The model could not complete this request.", true);
