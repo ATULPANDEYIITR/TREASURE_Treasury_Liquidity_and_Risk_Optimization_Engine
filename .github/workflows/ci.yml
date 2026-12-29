@@ -59,3 +59,15 @@ jobs:
           echo "Container did not become ready within 30 seconds."
           docker logs "$container_id"
           exit 1
+
+  frontend:
+    name: Browser asset syntax and contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Validate JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/experience.js
