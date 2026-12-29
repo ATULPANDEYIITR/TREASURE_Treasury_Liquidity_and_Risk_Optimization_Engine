@@ -122,6 +122,11 @@ class HttpIntegrationTests(unittest.TestCase):
             html = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("TREASURE", html)
+            self.assertIn('href="/experience.css"', html)
+            self.assertIn('src="/experience.js"', html)
+            self.assertIn('id="commandDialog"', html)
+            self.assertIn('id="densityButton"', html)
+            self.assertIn('id="scenarioDetail"', html)
             self.assertIn('id="risk-intelligence"', html)
             self.assertIn('name="max_buffer_breach_probability"', html)
             self.assertIn('id="scenarioRows"', html)
@@ -133,6 +138,14 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(len(response.headers.get("X-Request-ID", "")), 32)
             self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
+
+    def test_experience_assets_are_served_from_the_allowlist(self) -> None:
+        for path, content_type in (("/experience.css", "text/css"), ("/experience.js", "text/javascript")):
+            with self.subTest(path=path), urlopen(self.base_url + path, timeout=3) as response:
+                body = response.read()
+                self.assertEqual(response.status, 200)
+                self.assertGreater(len(body), 1000)
+                self.assertIn(content_type, response.headers.get("Content-Type", ""))
 
     def test_readiness_is_reachable_over_http(self) -> None:
         with urlopen(self.base_url + "/api/health/ready", timeout=3) as response:

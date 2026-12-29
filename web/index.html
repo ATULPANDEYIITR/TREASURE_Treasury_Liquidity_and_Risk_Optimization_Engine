@@ -8,9 +8,12 @@
   <title>TREASURE | Treasury Intelligence</title>
   <link rel="preconnect" href="/" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/experience.css">
   <script src="/app.js" defer></script>
+  <script src="/experience.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">Skip to dashboard content</a>
   <div class="ambient ambient-one" aria-hidden="true"></div>
   <div class="ambient ambient-two" aria-hidden="true"></div>
   <header class="topbar">
@@ -20,21 +23,27 @@
     </a>
     <nav class="topnav" aria-label="Main navigation">
       <a class="nav-link active" href="#overview">Overview</a>
+      <a class="nav-link" href="#risk-intelligence">Risk lab</a>
+      <a class="nav-link" href="#backtesting">Backtesting</a>
       <a class="nav-link" href="#assumptions">Assumptions</a>
       <a class="nav-link" href="#optimization">Optimization</a>
     </nav>
     <div class="topbar-right">
+      <span class="api-status" id="apiStatus" data-state="checking" role="status"><i></i><span>CHECKING API</span></span>
       <span class="environment"><span class="live-dot"></span> LOCAL MODEL</span>
+      <button class="icon-button command-trigger" id="headerCommandButton" type="button" aria-label="Open command palette" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Command palette · Ctrl K">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V5a2 2 0 1 0-2 2h10a2 2 0 1 0-2-2v14a2 2 0 1 0 2-2H7a2 2 0 1 0 2 2V7Z"/></svg>
+      </button>
       <button class="icon-button" id="exportButton" type="button" title="Export forecast as CSV" aria-label="Export forecast as CSV">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg>
       </button>
     </div>
   </header>
 
-  <main class="page-shell">
+  <main class="page-shell" id="mainContent">
     <section class="hero" id="overview">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.2</span></div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.3</span></div>
         <h1>See the liquidity risk<br><em>before it reaches you.</em></h1>
         <p>Model cash-flow uncertainty, pressure-test adverse conditions and size the reserve that balances resilience with carry cost.</p>
       </div>
@@ -51,6 +60,21 @@
       <div class="control-divider"></div>
       <div class="control-label"><span class="control-icon">⟁</span><div><small>SIMULATION RUNS</small><strong id="simulationLabel">1,800 paths</strong></div></div>
       <button class="run-button" id="runButton" type="button"><span class="run-glyph">↗</span> Run analysis</button>
+    </section>
+
+    <section class="experience-bar" aria-label="Dashboard workspace tools">
+      <nav class="workspace-jumps" aria-label="Workspace sections">
+        <a href="#overview" data-section-link="overview" class="is-current">Overview</a>
+        <a href="#risk-intelligence" data-section-link="risk-intelligence">Risk lab</a>
+        <a href="#backtesting" data-section-link="backtesting">Validation</a>
+        <a href="#assumptions" data-section-link="assumptions">Model inputs</a>
+        <a href="#optimization" data-section-link="optimization">Reserve strategy</a>
+      </nav>
+      <div class="experience-tools">
+        <span class="last-run" id="runFreshness">Awaiting first analysis</span>
+        <button class="utility-button" id="densityButton" type="button" aria-pressed="false" title="Switch to compact dashboard spacing">Compact view</button>
+        <button class="utility-button utility-command" id="paletteButton" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">⌘ K <span>Commands</span></button>
+      </div>
     </section>
 
     <section class="section-heading">
@@ -138,6 +162,7 @@
       <article class="panel scenario-matrix-panel">
         <div class="panel-heading compact"><div><span class="section-index">SCENARIO MATRIX</span><h2>Multiple adverse pathways</h2><p>Common random numbers isolate the effect of scenario shocks.</p></div><span class="frontier-unit">4 SCENARIOS</span></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Scenario</th><th>Inflow cut</th><th>Outflow</th><th>Breach</th><th>Δ vs base</th><th>Insolvency</th><th>Ending cash P05</th></tr></thead><tbody id="scenarioRows"><tr><td colspan="7" class="empty-cell">Run analysis to populate scenarios.</td></tr></tbody></table></div>
+        <div class="scenario-detail" id="scenarioDetail" role="status" aria-live="polite">Run an analysis and select a scenario row to inspect its risk profile.</div>
       </article>
       <article class="panel ladder-panel">
         <div class="panel-heading compact"><div><span class="section-index">CUMULATIVE LIQUIDITY LADDER</span><h2>Time-bucket visibility</h2><p>Cash distribution and cumulative policy-breach odds.</p></div><span class="frontier-unit">BASE CASE</span></div>
@@ -260,6 +285,29 @@
       <a href="https://github.com/ATULPANDEYIITR/TREASURE_Treasury_Liquidity_and_Risk_Optimization_Engine" target="_blank" rel="noopener noreferrer">SOURCE REPOSITORY ↗</a>
     </footer>
   </main>
+  <dialog class="command-dialog" id="commandDialog" aria-labelledby="commandTitle">
+    <div class="command-shell">
+      <div class="command-heading">
+        <div><span class="section-index">TREASURE COMMAND CENTER</span><h2 id="commandTitle">Where do you want to go?</h2></div>
+        <button class="dialog-close" id="commandClose" type="button" aria-label="Close command palette">Esc</button>
+      </div>
+      <label class="command-search-label" for="commandSearch">Search actions and dashboard sections</label>
+      <input id="commandSearch" class="command-search" type="search" autocomplete="off" placeholder="Try backtest, run, or optimization…">
+      <div class="command-group-label">QUICK ACTIONS</div>
+      <div class="command-results" id="commandResults">
+        <button type="button" class="command-item" data-command="navigate" data-target="#overview"><span class="command-symbol">01</span><span><strong>Go to overview</strong><small>Risk snapshot and liquidity trajectory</small></span><kbd>G O</kbd></button>
+        <button type="button" class="command-item" data-command="navigate" data-target="#risk-intelligence"><span class="command-symbol">02</span><span><strong>Open risk lab</strong><small>Policy controls and scenario comparison</small></span><kbd>G R</kbd></button>
+        <button type="button" class="command-item" data-command="navigate" data-target="#backtesting"><span class="command-symbol">03</span><span><strong>Open backtesting</strong><small>Historical forecast validation</small></span><kbd>G B</kbd></button>
+        <button type="button" class="command-item" data-command="navigate" data-target="#assumptions"><span class="command-symbol">04</span><span><strong>Adjust model inputs</strong><small>Cash flows, horizon and guardrails</small></span><kbd>G I</kbd></button>
+        <button type="button" class="command-item" data-command="navigate" data-target="#optimization"><span class="command-symbol">05</span><span><strong>Open reserve strategy</strong><small>Cost frontier and selected buffer</small></span><kbd>G S</kbd></button>
+        <button type="button" class="command-item" data-command="run"><span class="command-symbol">↗</span><span><strong>Run liquidity analysis</strong><small>Recalculate forecast and reserve frontier</small></span><kbd>R</kbd></button>
+        <button type="button" class="command-item" data-command="export"><span class="command-symbol">↓</span><span><strong>Export forecast report</strong><small>Download the current CSV report</small></span><kbd>E</kbd></button>
+        <button type="button" class="command-item" data-command="density"><span class="command-symbol">▤</span><span><strong>Toggle compact view</strong><small>Change dashboard information density</small></span><kbd>D</kbd></button>
+      </div>
+      <p class="command-empty" id="commandEmpty" hidden>No matching commands. Try another search.</p>
+      <div class="command-footer"><span>Navigate with your mouse or keyboard</span><span><kbd>ESC</kbd> close <kbd>ENTER</kbd> select</span></div>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

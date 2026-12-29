@@ -22,7 +22,7 @@ from .optimization import optimize_buffer
 ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT / "web"
 MAX_BODY_BYTES = 65_536
-DASHBOARD_ASSETS = ("index.html", "app.js", "styles.css")
+DASHBOARD_ASSETS = ("index.html", "app.js", "styles.css", "experience.css", "experience.js")
 DEFAULT_MAX_CONCURRENT_ANALYSES = 2
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
 DEFAULT_ANALYSIS_SEMAPHORE = threading.BoundedSemaphore(DEFAULT_MAX_CONCURRENT_ANALYSES)
@@ -176,6 +176,8 @@ class TreasuryRequestHandler(BaseHTTPRequestHandler):
             "/": "index.html",
             "/app.js": "app.js",
             "/styles.css": "styles.css",
+            "/experience.css": "experience.css",
+            "/experience.js": "experience.js",
         }
         filename = allowed.get(self.path)
         if filename is None:
