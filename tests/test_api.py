@@ -185,6 +185,25 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertEqual(body["forecast_source"], "uploaded_historical_forecast")
             self.assertEqual(body["metrics"]["interval_90_coverage"], 1.0)
 
+    def test_analysis_admission_returns_retryable_503(self) -> None:
+        self.server.analysis_semaphore.acquire()
+        try:
+            payload = json.dumps({"horizon_days": 1, "simulations": 100}).encode("utf-8")
+            request = Request(
+                self.base_url + "/api/simulate",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as raised:
+                urlopen(request, timeout=3)
+            self.assertEqual(raised.exception.code, 503)
+            self.assertEqual(raised.exception.headers.get("Retry-After"), "1")
+            body = json.loads(raised.exception.read().decode("utf-8"))
+            self.assertEqual(body["error"], "server_busy")
+        finally:
+            self.server.analysis_semaphore.release()
+
     def test_json_api_returns_simulation(self) -> None:
         payload = json.dumps({"horizon_days": 3, "simulations": 100}).encode("utf-8")
         request = Request(self.base_url + "/api/simulate", data=payload, headers={"Content-Type": "application/json"}, method="POST")

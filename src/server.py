@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
+import threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from time import perf_counter
@@ -11,9 +13,8 @@ from typing import Any
 from uuid import uuid4
 
 from . import __version__
-from .analytics import run_analysis
+from .engine import run_analysis, simulate_scenario
 from .backtesting import run_backtest, validate_actual_cash, validate_forecast_points
-from .engine import simulate_scenario
 from .models import ModelValidationError, TreasuryAssumptions
 from .observability import HTTP_METRICS, normalize_method, normalize_route
 from .optimization import optimize_buffer
@@ -22,6 +23,23 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT / "web"
 MAX_BODY_BYTES = 65_536
 DASHBOARD_ASSETS = ("index.html", "app.js", "styles.css")
+DEFAULT_MAX_CONCURRENT_ANALYSES = 2
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 10
+DEFAULT_ANALYSIS_SEMAPHORE = threading.BoundedSemaphore(DEFAULT_MAX_CONCURRENT_ANALYSES)
+
+
+def _bounded_environment_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    """Read a bounded positive integer setting and fail fast on invalid values."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}.") from exc
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}.")
+    return value
 
 
 def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
@@ -195,21 +213,57 @@ class TreasuryRequestHandler(BaseHTTPRequestHandler):
         try:
             raw = self.rfile.read(length)
             payload = json.loads(raw.decode("utf-8"))
+        except TimeoutError:
+            self.close_connection = True
+            self._send_json(408, {"error": "request_timeout", "message": "The request body was not received before the connection timeout."})
+            return
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_json(400, {"error": "invalid_json", "message": "Request body must be valid UTF-8 JSON."})
             return
         if not isinstance(payload, dict):
             self._send_json(400, {"error": "invalid_payload", "message": "Request body must be a JSON object."})
             return
-        status, body = dispatch_api(self.path, payload)
-        self._send_json(status, body)
+
+        semaphore = getattr(self.server, "analysis_semaphore", DEFAULT_ANALYSIS_SEMAPHORE)
+        if not semaphore.acquire(blocking=False):
+            self._send_json(
+                503,
+                {
+                    "error": "server_busy",
+                    "message": "TREASURE has reached its concurrent analysis limit. Retry shortly.",
+                },
+                retry_after=1,
+            )
+            return
+        try:
+            status, body = dispatch_api(self.path, payload)
+            self._send_json(status, body)
+        finally:
+            semaphore.release()
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
-    """Start the threaded server."""
+    """Start the threaded server with bounded request and analysis resources."""
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = True
+        request_queue_size = 64
+
+        def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler]):
+            self.request_timeout_seconds = _bounded_environment_int(
+                "TREASURE_REQUEST_TIMEOUT_SECONDS",
+                DEFAULT_REQUEST_TIMEOUT_SECONDS,
+                1,
+                120,
+            )
+            max_analyses = _bounded_environment_int(
+                "TREASURE_MAX_CONCURRENT_ANALYSES",
+                DEFAULT_MAX_CONCURRENT_ANALYSES,
+                1,
+                16,
+            )
+            self.analysis_semaphore = threading.BoundedSemaphore(max_analyses)
+            super().__init__(address, handler)
 
     server = Server((host, port), TreasuryRequestHandler)
     print(f"TREASURE is available at http://{host}:{port}")

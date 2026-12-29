@@ -21,7 +21,7 @@ def load_local_env_file() -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip("\"'")
-        if key in {"TREASURE_HOST", "TREASURE_PORT"} and value:
+        if key in {"TREASURE_HOST", "TREASURE_PORT", "TREASURE_MAX_CONCURRENT_ANALYSES", "TREASURE_REQUEST_TIMEOUT_SECONDS"} and value:
             os.environ.setdefault(key, value)
 
 
