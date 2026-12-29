@@ -15,7 +15,7 @@ class ApiDispatchTests(unittest.TestCase):
         status, body = dispatch_api("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["version"], "1.3.0")
 
     def test_unknown_endpoint(self) -> None:
         status, body = dispatch_api("/api/does-not-exist")
@@ -44,7 +44,7 @@ class ApiDispatchTests(unittest.TestCase):
             "horizon_days": 5, "simulations": 100, "actual_cash": [44_000_000] * 5,
         })
         self.assertEqual(status, 200)
-        self.assertEqual(body["model_version"], "1.2.0")
+        self.assertEqual(body["model_version"], "1.3.0")
         self.assertEqual(body["sample_size"], 5)
         self.assertEqual(body["forecast_source"], "current_seeded_model_simulation")
         self.assertIn("rmse", body["metrics"])
@@ -93,11 +93,18 @@ class ApiDispatchTests(unittest.TestCase):
         self.assertEqual(len(body["frontier"]), 10)
 
 
+    def test_readiness_endpoint_reports_dashboard_assets(self) -> None:
+        status, body = dispatch_api("/api/health/ready")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["status"], "ready")
+        self.assertEqual(body["checks"]["dashboard_assets"], "ok")
+
+
 class HttpIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), TreasuryRequestHandler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server.analysis_semaphore = threading.BoundedSemaphore(1)\n        cls.server.request_timeout_seconds = 10\n        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
 
@@ -120,14 +127,30 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertIn('id="templateButton"', html)
             self.assertIn('id="backtestExportButton"', html)
             self.assertIn('forecast_p05,forecast_median,forecast_p95', html)
-            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")\n            self.assertEqual(len(response.headers.get("X-Request-ID", "")), 32)
             self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
+
+    def test_readiness_is_reachable_over_http(self) -> None:
+        with urlopen(self.base_url + "/api/health/ready", timeout=3) as response:
+            body = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(body["status"], "ready")
+
+    def test_metrics_endpoint_exposes_request_counters(self) -> None:
+        with urlopen(self.base_url + "/api/health", timeout=3):
+            pass
+        with urlopen(self.base_url + "/metrics", timeout=3) as response:
+            metrics = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("treasure_http_requests_total", metrics)
+            self.assertIn('route="/api/health"', metrics)
+            self.assertNotIn("authorization", metrics.lower())
 
     def test_health_is_reachable_over_http(self) -> None:
         with urlopen(self.base_url + "/api/health", timeout=3) as response:
             body = json.loads(response.read().decode("utf-8"))
             self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["version"], "1.3.0")
 
     def test_json_api_rejects_unsupported_content_type(self) -> None:
         request = Request(self.base_url + "/api/simulate", data=b"{}", headers={"Content-Type": "text/plain"}, method="POST")

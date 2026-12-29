@@ -1,71 +1,41 @@
 # TREASURE progress log
 
-## Current development state
+## Current state
 
-TREASURE 1.2.0 historical forecast validation/backtesting is published on the default branch `main` in commit `c7a81fbce037190c18f096a9c885fbf91c6656e9`. GitHub confirms the commit is the branch head and the expected repository tree is present. The pre-backtesting state is preserved on `backup-before-backtesting` at commit `b3253db5857f06108a91c4752fed708627025c16`; the earlier pre-advanced state remains on `backup-before-advanced-risk`.
+The application has been published to the default branch `main` in commit `b8dd5f88d51741c7e8190917642a7839377143ac`. GitHub confirms the 26-file commit is the current branch head. The original baseline commit `94adafd7f0c65e4d10a1978b6fe275ebc8e79d9f` is preserved on `backup-before-agent`.
 
-## Completed in 1.0.0
+## Completed
 
-- Replaced the starter placeholder with a validated Python treasury liquidity engine.
-- Added seeded Monte Carlo daily cash-flow simulations, base/stress scenarios, liquidity percentiles, policy-buffer breach and insolvency probabilities, expected shortfall, and tail shortfall.
-- Added incremental cash-buffer optimization and a responsive dashboard with liquidity charts, scenario comparison, reserve frontier, CSV export, and local JSON endpoints.
-- Added input bounds, security headers, loopback-only defaults, unit/HTTP integration tests, CI, Docker packaging, and operating/model documentation.
-- Hosted CI matrix passed on Python 3.11, 3.12, and 3.13 for the 1.0.0 application source.
+- Inspected the original README, Python entry point, requirements, package marker, `.gitignore`, tests, root tree, history, issues, pull requests, and Actions runs.
+- Confirmed the original repository had only a placeholder print statement and a trivial test; there were no workflows, issues, pull requests, or configured deployment resources.
+- Added a stateless Python treasury analytics engine with strict model input validation.
+- Added paired seeded Monte Carlo base/stress paths, cash percentiles, buffer breach and insolvency probabilities, expected and tail shortfalls.
+- Added grid-based stress reserve optimization using a transparent horizon-scaled cost objective.
+- Added a responsive browser dashboard, SVG charts, currency display selection, form validation, and CSV export.
+- Added same-origin JSON endpoints, request-size/media-type checks, static asset allowlisting, and security headers.
+- Added unit and HTTP integration tests, multi-version GitHub Actions CI, Docker packaging, `.env.example`, and architecture/model documentation.
+- Published the tested 26-file tree to `main` through a non-force GitHub ref update with an expected-head SHA.
+- Confirmed the remote tree is complete and the CI workflow is active. Push-triggered workflow run `51501555290` has queued Python 3.11, 3.12, and 3.13 jobs; hosted results are not yet available.
+- Local verification: `python -m compileall -q main.py src tests` passed; `python -m unittest discover -s tests -v` passed 27 tests; `node --check web/app.js` passed. The live local server served the dashboard and health endpoint and completed simulation/optimization HTTP requests. Default forecast plus reserve search took approximately 0.77 seconds in this execution environment.
 
-## Completed in 1.1.0
+## Decisions
 
-- Added policy/severe/inflow-disruption/outflow-spike stress scenarios using common random numbers.
-- Added path-level first breach timing, right-censored liquidity survival, cumulative survival probability, and a bucketed liquidity ladder.
-- Added configurable buffer-breach, insolvency, and survival guardrails, including fail-closed handling of an unassessable survival horizon.
-- Added monotonic reverse-stress bisection and scenario/policy/risk dashboard surfaces.
-- Published the advanced-risk release in commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0`.
-- The 1.1.0 feature and subsequent CI/documentation runs passed on Python 3.11, 3.12, and 3.13.
+- Used the Python standard library to avoid unnecessary runtime dependencies and supply-chain exposure.
+- Kept the application stateless; no bank credentials, database, paid service, or live transaction integration is implied.
+- Used a paired seed for base/stress paths to isolate changes due to stress assumptions.
+- Bound the built-in server to loopback by default. It has no authentication or TLS, so public exposure is not enabled.
+- Used a backup branch because the available GitHub connection exposes branch and commit operations but no dedicated tag-creation action.
 
-## Completed in 1.2.0 historical forecast backtesting
+## Pending / blocked
 
-- Added `src/backtesting.py` with strict validation for realized daily cash and optional archived daily forecast percentiles.
-- Added `POST /api/backtest`; it calculates MAE, RMSE, forecast-minus-actual bias, MAPE/sMAPE where defined, P95 absolute error, 90% interval coverage, coverage gap, lower/upper exceptions, and P05/P50/P95 quantile pinball losses.
-- Added a forecast template download containing day, blank actual_cash, archived P05/median/P95 and currency. Users can fill actual_cash after the matching days elapse and upload it for a true archived-forecast backtest.
-- Added a clearly distinguished actual-only mode. It compares observations with a freshly seeded simulation and labels the result as a calibration diagnostic, not archived out-of-sample validation.
-- Added CSV parsing, exact sequential-day and horizon checks, currency matching, finite/range validation, percentile-order validation, a daily exception table, expanded metrics, and a backtest-report CSV export.
-- Advanced the package, API health response, and dashboard version to 1.2.0.
-- Updated README, changelog, plan, architecture, and advanced-risk/backtesting documentation.
-- Published 16 source, UI, test and documentation files in commit `c7a81fbce037190c18f096a9c885fbf91c6656e9`.
-
-## Local verification for 1.2.0
-
-- `python -m compileall -q main.py src tests` passed.
-- `python -m unittest discover -s tests -v` passed **65 tests**.
-- `node --check web/app.js` passed.
-- CSV parser smoke test passed BOM, CRLF, and quoted-comma inputs.
-- Static dashboard audit found 47 unique HTML IDs, zero duplicate IDs, 39 JavaScript selectors with no missing targets, and all 20 model assumption controls.
-- Local HTTP integration tests passed for dashboard, health, simulate, actual-only backtest, and archived-forecast backtest.
-- A 90-day, 1,800-path actual-only calibration diagnostic completed in approximately 0.24 seconds in this environment; an archived 90-row forecast comparison completed in under 0.01 seconds.
-- Secret-pattern scan found no common private-key or GitHub/AWS credential patterns in the published text files.
-
-## Backtesting interpretation boundaries
-
-- A genuine historical backtest requires archived forecast percentiles and realized cash to refer to the same sequential days, currency, and reporting perimeter. Export the forecast template at forecast issuance and populate actuals after those days have elapsed.
-- An actual-only input omits the archived forecast; TREASURE regenerates a seeded simulation from current assumptions. Its output must be treated as a calibration diagnostic, not a point-in-time out-of-sample backtest.
-- The 85%-95% 90%-interval coverage band is a simple review heuristic. Fewer than 30 observations are marked insufficient sample. Neither label constitutes a formal statistical acceptance test.
-- Uploaded data is handled in memory for the request and is not written to disk. The system does not yet implement rolling-origin validation, backtest persistence, account-level history, or automated model recalibration.
-
-## Hosted CI state
-
-- Advanced-risk commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` passed its hosted three-version matrix.
-- The 1.2.0 feature commit `c7a81fbce037190c18f096a9c885fbf91c6656e9` completed GitHub Actions run `51504775900` successfully. Python 3.11, 3.12, and 3.13 all passed, including source compilation and the full test suite.
-- The subsequent progress-log commit has a separate Actions run `51504821241`; its Python 3.11, 3.12, and 3.13 jobs were queued at the latest check. The feature code matrix is green; the final documentation-only commit's CI remains pending.
-- The workflow uses per-commit concurrency, `cancel-in-progress: false`, and a 15-minute job timeout.
-
-## Remaining blockers
-
-- A fresh `git clone` remains unavailable from this execution environment because outbound DNS/network access to GitHub is unavailable; remote tree, file contents, commits, and refs were verified through GitHub.
-- Managed deployment remains unavailable: no Vercel teams/projects or approved target/credentials were connected. No paid resource was created.
-- No release tag was created because the connected GitHub tools expose no tag-creation operation.
-- Docker configuration exists, but Docker CLI is not installed in this execution environment, so a local image build could not be performed.
+- Verify GitHub Actions run `51501555290` after its runner jobs leave the queued state; fix any real failures without weakening tests.
+- A fresh `git clone` could not be completed from the execution environment because outbound DNS/network access to `github.com` is unavailable. Repository files and commit/tree state were verified through GitHub.
+- No release tag was created because the available GitHub connection has no tag-creation action.
+- No managed deployment was configured because deployment credentials and an approved target are not present. The built-in server is not safe for public exposure without an authenticated TLS proxy and related production controls.
+- Docker configuration was added, but local Docker build verification was unavailable because the Docker CLI is not installed in this execution environment.
 
 ## Next steps
 
-1. Verify the 1.2.0 Python 3.11/3.12/3.13 hosted Actions matrix and fix any genuine failure without weakening tests.
-2. Perform fresh clone-based README verification in an environment with outbound GitHub access.
-3. Add any production data adapter or rolling-origin model validation only after the data owner, schema, date perimeter, privacy boundary, and deployment target are agreed.
+1. Inspect hosted CI run `51501555290` and remediate any genuine failure in a new Conventional Commit.
+2. Perform a fresh clone-based verification in an environment with outbound GitHub network access.
+3. Create a release tag and deploy only when the required repository actions, approved target, and credentials are available.
