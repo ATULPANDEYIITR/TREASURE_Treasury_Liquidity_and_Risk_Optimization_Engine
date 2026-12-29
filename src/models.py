@@ -33,6 +33,10 @@ class TreasuryAssumptions:
     annual_funding_cost_rate: float = 0.12
     max_additional_buffer: float = 30_000_000.0
     optimization_steps: int = 31
+    max_buffer_breach_probability: float = 0.05
+    max_insolvency_probability: float = 0.005
+    minimum_survival_days: int = 30
+    minimum_survival_probability: float = 0.95
     seed: int = 42
     currency: str = "INR"
 
@@ -62,14 +66,13 @@ class TreasuryAssumptions:
             "inflow_volatility", "outflow_volatility", "stress_inflow_haircut",
             "stress_outflow_multiplier", "annual_opportunity_cost_rate",
             "annual_funding_cost_rate", "max_additional_buffer",
+            "max_buffer_breach_probability", "max_insolvency_probability",
+            "minimum_survival_probability",
         )
         for name in numeric_fields:
             value = values[name]
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 errors[name] = "Must be a number."
-                continue
-            if not math.isfinite(float(value)):
-                errors[name] = "Must be finite."
                 continue
             try:
                 converted = float(value)
@@ -81,7 +84,7 @@ class TreasuryAssumptions:
                 continue
             values[name] = converted
 
-        integer_fields = ("horizon_days", "simulations", "optimization_steps", "seed")
+        integer_fields = ("horizon_days", "simulations", "optimization_steps", "minimum_survival_days", "seed")
         for name in integer_fields:
             value = values[name]
             if isinstance(value, bool) or not isinstance(value, int):
@@ -102,6 +105,9 @@ class TreasuryAssumptions:
             "annual_opportunity_cost_rate": (0.0, 1.0),
             "annual_funding_cost_rate": (0.0, 2.0),
             "max_additional_buffer": (0.01, cls.MONETARY_LIMIT),
+            "max_buffer_breach_probability": (0.0, 1.0),
+            "max_insolvency_probability": (0.0, 1.0),
+            "minimum_survival_probability": (0.0, 1.0),
         }
         for name, (minimum, maximum) in ranges.items():
             if name not in errors and not minimum <= values[name] <= maximum:
@@ -111,6 +117,7 @@ class TreasuryAssumptions:
             "horizon_days": (1, 365),
             "simulations": (100, 10_000),
             "optimization_steps": (10, 80),
+            "minimum_survival_days": (1, 365),
             "seed": (0, 2**32 - 1),
         }
         for name, (minimum, maximum) in integer_ranges.items():

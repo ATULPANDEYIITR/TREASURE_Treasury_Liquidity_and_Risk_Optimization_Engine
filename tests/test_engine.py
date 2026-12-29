@@ -47,6 +47,37 @@ class EngineTests(unittest.TestCase):
         self.assertLess(stress["ending_cash"]["mean"], base["ending_cash"]["mean"])
         self.assertEqual(stress["scenario"], "stress")
 
+
+    def test_survival_and_liquidity_ladder_are_consistent(self) -> None:
+        result = simulate_scenario(self.assumptions)["public"]
+        self.assertGreaterEqual(result["survival"]["no_breach_by_horizon_probability"], 0.0)
+        self.assertLessEqual(result["survival"]["no_breach_by_horizon_probability"], 1.0)
+        self.assertEqual(result["liquidity_ladder"][-1]["day"], self.assumptions.horizon_days)
+        for bucket in result["liquidity_ladder"]:
+            self.assertLessEqual(bucket["p05"], bucket["median"])
+            self.assertLessEqual(bucket["median"], bucket["p95"])
+            self.assertGreaterEqual(bucket["buffer_breach_probability"], 0.0)
+            self.assertLessEqual(bucket["buffer_breach_probability"], 1.0)
+
+    def test_early_breach_days_are_captured(self) -> None:
+        assumptions = TreasuryAssumptions.from_mapping({
+            "opening_cash": 100_000,
+            "minimum_cash_buffer": 99_000,
+            "daily_inflow": 10_000,
+            "daily_outflow": 20_000,
+            "horizon_days": 8,
+            "simulations": 100,
+        })
+        result = simulate_scenario(assumptions)
+        self.assertTrue(all(day <= 8 for day in result["first_buffer_breach_days"]))
+        self.assertEqual(result["public"]["buffer_breach_probability"], 1.0)
+
+    def test_daily_samples_can_be_skipped_for_risk_probes(self) -> None:
+        result = simulate_scenario(self.assumptions, collect_daily=False, retain_samples=False)
+        self.assertEqual(result["public"]["daily_percentiles"], [])
+        self.assertEqual(result["minimum_cash_samples"], [])
+        self.assertEqual(len(result["first_buffer_breach_days"]), self.assumptions.simulations)
+
     def test_risk_probabilities_are_bounded(self) -> None:
         result = simulate_scenario(self.assumptions)["public"]
         self.assertGreaterEqual(result["buffer_breach_probability"], 0.0)

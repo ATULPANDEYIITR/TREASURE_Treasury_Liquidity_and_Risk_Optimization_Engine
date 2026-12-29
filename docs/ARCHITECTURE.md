@@ -4,8 +4,10 @@
 
 - `main.py` loads the optional local `.env` configuration and starts the HTTP server.
 - `src/models.py` validates incoming assumptions and defines supported input bounds.
-- `src/engine.py` simulates base/stress daily liquidity paths and calculates distributional metrics.
+- `src/engine.py` simulates daily liquidity paths, first-breach timing, survival curves, and liquidity ladders.
+- `src/analytics.py` evaluates named stress scenarios, policy guardrails, and reverse-stress thresholds.
 - `src/optimization.py` evaluates candidate incremental buffers on one shared stressed sample set.
+- `src/backtesting.py` validates realized daily cash and archived forecast percentiles, then calculates error, coverage, exception, and quantile-loss metrics.
 - `src/server.py` exposes the JSON API and serves only the known dashboard assets.
 - `web/` contains the responsive dashboard and client-side rendering logic.
 - `tests/` contains standard-library unit and HTTP integration tests.
@@ -16,11 +18,12 @@
 2. The server checks the HTTP media type and request size.
 3. `TreasuryAssumptions.from_mapping` rejects unknown keys, unsupported types, non-finite values, and out-of-range inputs.
 4. The engine runs bounded Monte Carlo paths and produces JSON-safe summaries.
-5. The browser renders the percentile envelope and reserve frontier as SVG; no charting CDN is required.
+5. Advanced analytics reuses common random numbers across scenario profiles, evaluates policy guardrails, and runs bounded reverse-stress bisection.
+6. The browser renders the percentile envelope, scenario matrix, policy checks, liquidity ladder, reverse-stress result, and reserve frontier; no charting CDN is required.
 
 ## State and data handling
 
-The service is stateless. It does not store requests or results on disk, connect to external financial systems, or issue payments. A fixed seed makes a given model run reproducible. The base and stress cases reuse the same random sequence to isolate the impact of the stress multipliers.
+The service is stateless. It does not store requests, uploaded actuals, or backtest results on disk, connect to external financial systems, or issue payments. A fixed seed makes a given model run reproducible. The base and stress cases reuse the same random sequence to isolate the impact of the stress multipliers.
 
 ## Trust boundaries
 
