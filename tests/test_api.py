@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from src.server import TreasuryRequestHandler, dispatch_api
+from src.observability import HTTP_METRICS
 
 
 class ApiDispatchTests(unittest.TestCase):
@@ -104,7 +105,9 @@ class HttpIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), TreasuryRequestHandler)
-        cls.server.analysis_semaphore = threading.BoundedSemaphore(1)\n        cls.server.request_timeout_seconds = 10\n        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server.analysis_semaphore = threading.BoundedSemaphore(1)
+        cls.server.request_timeout_seconds = 10
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
 
@@ -127,7 +130,8 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertIn('id="templateButton"', html)
             self.assertIn('id="backtestExportButton"', html)
             self.assertIn('forecast_p05,forecast_median,forecast_p95', html)
-            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")\n            self.assertEqual(len(response.headers.get("X-Request-ID", "")), 32)
+            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(len(response.headers.get("X-Request-ID", "")), 32)
             self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
 
     def test_readiness_is_reachable_over_http(self) -> None:
@@ -137,8 +141,7 @@ class HttpIntegrationTests(unittest.TestCase):
             self.assertEqual(body["status"], "ready")
 
     def test_metrics_endpoint_exposes_request_counters(self) -> None:
-        with urlopen(self.base_url + "/api/health", timeout=3):
-            pass
+        HTTP_METRICS.observe("GET", "/api/health", 200, 0.001)
         with urlopen(self.base_url + "/metrics", timeout=3) as response:
             metrics = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)

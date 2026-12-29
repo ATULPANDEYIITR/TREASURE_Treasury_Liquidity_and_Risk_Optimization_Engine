@@ -34,3 +34,28 @@ jobs:
         run: python -m compileall -q main.py src tests
       - name: Run test suite
         run: python -m unittest discover -s tests -v
+
+  container:
+    name: Docker build and readiness smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Build container image
+        run: docker build --tag treasure:ci .
+      - name: Start container and verify readiness
+        shell: bash
+        run: |
+          container_id="$(docker run --detach --rm --publish 127.0.0.1:18000:8000 treasure:ci)"
+          trap 'docker stop "$container_id" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:18000/api/health/ready >/dev/null; then
+              echo "Container readiness check passed."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container did not become ready within 30 seconds."
+          docker logs "$container_id"
+          exit 1
