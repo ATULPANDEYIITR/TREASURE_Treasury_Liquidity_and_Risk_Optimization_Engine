@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: TREASURE Treasury Liquidity and Risk API
+  version: 1.3.0
+  description: >
+    Same-origin, stateless decision-support API for bounded treasury liquidity
+    simulation, reserve optimization, and historical forecast backtesting.
+    Monetary inputs in a request must use one currency.
+servers:
+  - url: /
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Read service liveness and version
+      responses:
+        "200":
+          description: Process is responding.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /api/health/ready:
+    get:
+      operationId: getReadiness
+      summary: Check dashboard asset readiness
+      responses:
+        "200":
+          description: Required dashboard assets are available.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: One or more dashboard assets are unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+  /metrics:
+    get:
+      operationId: getPrometheusMetrics
+      summary: Read process-local Prometheus metrics
+      responses:
+        "200":
+          description: Prometheus text exposition.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /api/simulate:
+    post:
+      operationId: simulateLiquidity
+      summary: Run liquidity forecasts, scenario analysis, and policy checks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TreasuryAssumptions"
+      responses:
+        "200":
+          description: Simulation, scenario, survival, and policy results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "422":
+          $ref: "#/components/responses/SimulationError"
+        "503":
+          $ref: "#/components/responses/CapacityError"
+  /api/optimize:
+    post:
+      operationId: optimizeLiquidityBuffer
+      summary: Evaluate a reserve carry-cost and stressed funding-cost frontier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TreasuryAssumptions"
+      responses:
+        "200":
+          description: Reserve frontier and selected grid candidate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "422":
+          $ref: "#/components/responses/SimulationError"
+        "503":
+          $ref: "#/components/responses/CapacityError"
+  /api/backtest:
+    post:
+      operationId: backtestForecast
+      summary: Compare realized cash against forecast percentile bands
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BacktestRequest"
+      responses:
+        "200":
+          description: Forecast error, coverage, exception, and quantile-loss metrics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericResult"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "422":
+          $ref: "#/components/responses/SimulationError"
+        "503":
+          $ref: "#/components/responses/CapacityError"
+components:
+  schemas:
+    TreasuryInputFields:
+      type: object
+      description: Optional assumption fields; omitted values use server defaults.
+      properties:
+        opening_cash: {type: number, exclusiveMinimum: 0, maximum: 1000000000000}
+        minimum_cash_buffer: {type: number, minimum: 0, maximum: 1000000000000}
+        daily_inflow: {type: number, exclusiveMinimum: 0, maximum: 1000000000000}
+        daily_outflow: {type: number, exclusiveMinimum: 0, maximum: 1000000000000}
+        inflow_volatility: {type: number, minimum: 0, maximum: 1.5}
+        outflow_volatility: {type: number, minimum: 0, maximum: 1.5}
+        horizon_days: {type: integer, minimum: 1, maximum: 365}
+        simulations: {type: integer, minimum: 100, maximum: 10000}
+        stress_inflow_haircut: {type: number, minimum: 0, maximum: 1}
+        stress_outflow_multiplier: {type: number, minimum: 1, maximum: 5}
+        annual_opportunity_cost_rate: {type: number, minimum: 0, maximum: 1}
+        annual_funding_cost_rate: {type: number, minimum: 0, maximum: 2}
+        max_additional_buffer: {type: number, exclusiveMinimum: 0, maximum: 1000000000000}
+        optimization_steps: {type: integer, minimum: 10, maximum: 80}
+        max_buffer_breach_probability: {type: number, minimum: 0, maximum: 1}
+        max_insolvency_probability: {type: number, minimum: 0, maximum: 1}
+        minimum_survival_days: {type: integer, minimum: 1, maximum: 365}
+        minimum_survival_probability: {type: number, minimum: 0, maximum: 1}
+        seed: {type: integer, minimum: 0, maximum: 4294967295}
+        currency: {type: string, enum: [INR, USD, EUR, GBP, AED, SGD]}
+    TreasuryAssumptions:
+      allOf:
+        - $ref: "#/components/schemas/TreasuryInputFields"
+      unevaluatedProperties: false
+    BacktestRequest:
+      allOf:
+        - $ref: "#/components/schemas/TreasuryInputFields"
+        - type: object
+          required: [actual_cash]
+          properties:
+            actual_cash:
+              type: array
+              description: Exactly one finite closing-cash value per horizon day.
+              minItems: 1
+              maxItems: 365
+              items: {type: number, minimum: -1000000000000, maximum: 1000000000000}
+            forecast_points:
+              type: array
+              description: Optional archived forecast rows, one per horizon day; p05 <= median <= p95.
+              minItems: 1
+              maxItems: 365
+              items:
+                type: object
+                required: [day, p05, median, p95]
+                properties:
+                  day: {type: integer, minimum: 1, maximum: 365}
+                  p05: {type: number, minimum: -1000000000000, maximum: 1000000000000}
+                  median: {type: number, minimum: -1000000000000, maximum: 1000000000000}
+                  p95: {type: number, minimum: -1000000000000, maximum: 1000000000000}
+                additionalProperties: false
+      unevaluatedProperties: false
+    Health:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: {const: ok}
+        service: {const: TREASURE}
+        version: {type: string}
+    Readiness:
+      type: object
+      required: [status, service, version, checks]
+      properties:
+        status: {type: string, enum: [ready, not_ready]}
+        service: {const: TREASURE}
+        version: {type: string}
+        checks:
+          type: object
+          properties:
+            dashboard_assets: {type: string, enum: [ok, unavailable]}
+    GenericResult:
+      type: object
+      description: Endpoint-specific response object. See README API reference for metric definitions.
+      additionalProperties: true
+    ApiError:
+      type: object
+      required: [error, message]
+      properties:
+        error: {type: string}
+        message: {type: string}
+        details: {type: object, additionalProperties: true}
+    CapacityError:
+      type: object
+      required: [error, message]
+      properties:
+        error: {const: server_busy}
+        message: {type: string}
+  responses:
+    ValidationError:
+      description: Invalid request shape, type, or assumption range.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    SimulationError:
+      description: Model calculation could not safely process the supplied assumptions.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    CapacityError:
+      description: All concurrent analysis slots are occupied. Retry after the supplied delay.
+      headers:
+        Retry-After:
+          schema: {type: integer, const: 1}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/CapacityError"}

@@ -53,3 +53,25 @@ Provide an archived forecast template, daily actual-cash upload, validated forec
 ### P6 — Forecast validation and backtesting (1.2.0)
 
 Provide an archived forecast template, daily actual-cash upload, validated forecast/actual pairing, error and quantile metrics, interval coverage, and exception diagnostics. Distinguish archived-forecast backtesting from a fresh seeded calibration diagnostic.
+
+
+## 1.3.0 operational hardening
+
+- [x] Add privacy-safe, bounded-cardinality HTTP metrics and request correlation IDs.
+- [x] Add dashboard asset readiness endpoint and structured request events.
+- [x] Bound concurrent API analyses and socket read timeouts.
+- [x] Add startup validation for runtime capacity settings.
+- [x] Publish OpenAPI 3.1 API contract and operational runbook.
+- [x] Extend HTTP, telemetry, and configuration tests.
+- [x] Add container build and readiness smoke validation to CI.
+- [ ] Configure authenticated TLS deployment and centralized monitoring after an approved host and deployment credentials are supplied.
+
+
+## Dashboard experience milestone
+
+- [x] Refresh the dashboard visual system with responsive layouts, clear contrast, focus states, and reduced-motion support.
+- [x] Add keyboard-accessible command palette and quick workspace navigation.
+- [x] Add synchronized sliders for core forecast and stress assumptions.
+- [x] Add scenario-row inspection and risk-detail summary.
+- [x] Add persistent compact-view preference and API readiness indicator.
+- [x] Add browser asset tests and dashboard usage documentation.

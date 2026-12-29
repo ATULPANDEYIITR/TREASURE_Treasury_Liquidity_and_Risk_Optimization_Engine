@@ -6,6 +6,7 @@ from math import isfinite, sqrt
 from statistics import fmean
 from typing import Any, Sequence
 
+from . import __version__
 from .engine import percentile
 from .models import ModelValidationError, TreasuryAssumptions
 
@@ -154,7 +155,7 @@ def run_backtest(
         status = "coverage_review"
 
     return {
-        "model_version": "1.2.0",
+        "model_version": __version__,
         "currency": currency,
         "forecast_source": forecast_source,
         "sample_size": sample_size,

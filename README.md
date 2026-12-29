@@ -1,6 +1,6 @@
 # TREASURE — Treasury Liquidity & Risk Optimization Engine
 
-**TREASURE 1.2.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
+**TREASURE 1.3.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
 
 > **Important:** TREASURE is an illustrative planning model. It is not a bank-connectivity product, accounting ledger, payment execution system, regulated capital model, investment recommendation, or guarantee of future liquidity. Validate assumptions and outputs independently before operational or financial use.
 
@@ -14,7 +14,7 @@
 - **Reverse stress testing:** use a deterministic bisection search to approximate the smallest joint inflow haircut/outflow multiplier that reaches the configured buffer-breach limit.
 - **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
 - **Historical forecast backtesting:** compare actual daily closing cash with archived P05/median/P95 forecasts; measure MAE, RMSE, forecast bias, MAPE/sMAPE, P95 absolute error, 90% interval coverage, pinball loss, and lower/upper exceptions.
-- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, forecast-template download, backtesting diagnostics, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
+- **Interactive dashboard:** responsive midnight/teal/indigo UI, quick-adjust sliders, searchable command palette, keyboard navigation, scenario drill-down, persistent compact view, API readiness indicator, SVG liquidity range chart, policy monitor, reserve frontier, backtesting diagnostics, and CSV export.
 - **Local JSON API:** health, simulation, reserve optimization, and backtesting endpoints.
 - **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
 
@@ -32,12 +32,14 @@ The server binds to `127.0.0.1` by default. Press `Ctrl+C` to stop it.
 
 ### Configuration
 
-Copy `.env.example` to `.env` and edit the values as required. The launcher reads only `TREASURE_HOST` and `TREASURE_PORT` from `.env`, and existing shell environment variables take precedence.
+Copy `.env.example` to `.env` and edit the values as required. The launcher reads `TREASURE_HOST`, `TREASURE_PORT`, `TREASURE_MAX_CONCURRENT_ANALYSES`, and `TREASURE_REQUEST_TIMEOUT_SECONDS` from `.env`; existing shell environment variables take precedence.
 
 | Variable | Default | Description |
 |---|---|---|
 | `TREASURE_HOST` | `127.0.0.1` | Bind address. Keep local unless protected by an authenticated reverse proxy. |
 | `TREASURE_PORT` | `8000` | TCP port, from 1 to 65535. |
+| `TREASURE_MAX_CONCURRENT_ANALYSES` | `2` | Concurrent CPU-intensive API analyses, from 1 to 16. Excess requests receive HTTP 503 with `Retry-After`. |
+| `TREASURE_REQUEST_TIMEOUT_SECONDS` | `10` | Socket read timeout, from 1 to 120 seconds. |
 
 You can also set values directly in the shell:
 
@@ -55,6 +57,9 @@ python main.py
 
 ## Using the dashboard
 
+See the [Dashboard user guide](docs/USER_GUIDE.md) for the command palette, synchronized quick-adjust sliders, scenario inspector, compact view, mobile navigation, and keyboard accessibility.
+
+
 1. Review the opening cash and minimum cash buffer.
 2. Set expected daily inflows/outflows and their coefficients of variation (CV).
 3. Choose the forecast horizon and Monte Carlo path count.
@@ -70,11 +75,19 @@ All monetary inputs in a run must use the same currency. The currency selector c
 
 ## API reference
 
-All endpoints are served from the same origin. JSON requests must use `Content-Type: application/json`. Request bodies are limited to 64 KiB.
+The machine-readable contract is available in [OpenAPI 3.1](docs/openapi.yaml). All endpoints are served from the same origin. JSON requests must use `Content-Type: application/json`. Request bodies are limited to 64 KiB.
 
 ### `GET /api/health`
 
 Returns service status and engine version.
+
+### `GET /api/health/ready`
+
+Checks that the dashboard's required static assets are available. This is a local application-readiness check, not a check of external banking or market-data systems.
+
+### `GET /metrics`
+
+Exposes privacy-safe Prometheus text metrics for request counts and latency aggregates. Metrics are held in memory and reset when the process restarts. The endpoint has no built-in authentication; keep it on a trusted network or protect it at the reverse proxy.
 
 ### `POST /api/simulate`
 
@@ -218,8 +231,12 @@ The system is intentionally stateless. It does not persist submitted assumptions
 - The API accepts same-origin JSON only, caps request bodies at 64 KiB, rejects unknown fields, and validates all numeric ranges server-side.
 - Responses set content-type sniffing, framing, referrer, and content-security policies. Static assets are served from a fixed allowlist.
 - No secrets, customer records, or production resources are required.
-- The built-in server has no user authentication, rate limiting, TLS termination, or audit-grade logging. Do **not** expose it directly to the public internet. For shared deployment, place it behind an authenticated, TLS-enabled reverse proxy with network controls and operational monitoring.
+- The built-in server has no user authentication, TLS termination, or audit-grade logging. It bounds concurrent analyses and socket read timeouts, emits request IDs and privacy-safe operational logs, and exposes in-memory metrics. Do **not** expose it directly to the public internet. For shared deployment, place it behind an authenticated, TLS-enabled reverse proxy with network controls and operational monitoring. Do not expose `/metrics` publicly.
 - Monetary values are model inputs only. Validate them against approved treasury data sources and policy owners before use.
+
+## Operations
+
+See [Operational guide](docs/OPERATIONS.md) for readiness checks, Prometheus metrics, request-log fields, capacity settings, and safe deployment guidance.
 
 ## Troubleshooting
 
