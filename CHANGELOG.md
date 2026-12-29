@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - Operational hardening
+
+- Added request correlation IDs, privacy-safe structured access logs, in-memory Prometheus metrics, and a dashboard-asset readiness check.
+- Bounded concurrent analysis execution, connection read timeouts, startup configuration ranges, and retryable overload responses.
+- Added an OpenAPI 3.1 contract, operations guide, and container readiness smoke validation.
+
 ## 1.0.0 — 2026-12-24
 
 - Replaced the initialization placeholder with a validated treasury liquidity model.

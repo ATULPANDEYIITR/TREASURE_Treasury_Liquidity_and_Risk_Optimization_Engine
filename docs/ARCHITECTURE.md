@@ -8,7 +8,8 @@
 - `src/analytics.py` evaluates named stress scenarios, policy guardrails, and reverse-stress thresholds.
 - `src/optimization.py` evaluates candidate incremental buffers on one shared stressed sample set.
 - `src/backtesting.py` validates realized daily cash and archived forecast percentiles, then calculates error, coverage, exception, and quantile-loss metrics.
-- `src/server.py` exposes the JSON API and serves only the known dashboard assets.
+- `src/server.py` exposes the JSON API, checks dashboard readiness, applies bounded analysis admission and socket timeouts, and serves only known dashboard assets.
+- `src/observability.py` records bounded-cardinality request counters and latency aggregates for Prometheus exposition.
 - `web/` contains the responsive dashboard and client-side rendering logic.
 - `tests/` contains standard-library unit and HTTP integration tests.
 
@@ -20,6 +21,10 @@
 4. The engine runs bounded Monte Carlo paths and produces JSON-safe summaries.
 5. Advanced analytics reuses common random numbers across scenario profiles, evaluates policy guardrails, and runs bounded reverse-stress bisection.
 6. The browser renders the percentile envelope, scenario matrix, policy checks, liquidity ladder, reverse-stress result, and reserve frontier; no charting CDN is required.
+
+## Operational controls
+
+Each request receives an opaque correlation ID. Structured access events omit request bodies, query strings, IP addresses, and financial inputs. Process-local metrics are exposed at `/metrics`; they reset on restart and are not durable audit records. The API bounds active analyses and request-read timeouts, and responds with HTTP 503 plus `Retry-After` when capacity is exhausted.
 
 ## State and data handling
 
