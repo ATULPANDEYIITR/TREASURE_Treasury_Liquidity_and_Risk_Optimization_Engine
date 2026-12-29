@@ -69,3 +69,8 @@ TREASURE 1.2.0 historical forecast validation/backtesting is published on the de
 1. Verify the 1.2.0 Python 3.11/3.12/3.13 hosted Actions matrix and fix any genuine failure without weakening tests.
 2. Perform fresh clone-based README verification in an environment with outbound GitHub access.
 3. Add any production data adapter or rolling-origin model validation only after the data owner, schema, date perimeter, privacy boundary, and deployment target are agreed.
+
+
+## 1.3.0 operational hardening
+
+Implementation is on the separate `feat/treasure-operational-hardening` branch. The milestone adds request IDs, privacy-safe access events, Prometheus counters and latency aggregates, readiness checks, bounded concurrent analysis slots, configurable socket read timeouts, OpenAPI documentation, and container smoke-test automation. GitHub Actions and branch verification are pending the pull-request run.
