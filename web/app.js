@@ -114,6 +114,27 @@ function renderSnapshot(analysis) {
   $("#breachProbability").textContent = percentage(base.buffer_breach_probability);
   $("#tailShortfall").textContent = compactMoney(base.shortfall_p95, currency);
   $("#medianMinimum").textContent = compactMoney(base.minimum_cash.median, currency);
+  const recovery = base.survival.recovery;
+  const breachedPaths = recovery.paths_with_buffer_breach;
+  if (breachedPaths === 0) {
+    $("#recoveryProbability").textContent = "N/A";
+    $("#recoveryProbabilityFoot").textContent = "No simulated paths breached the policy floor";
+    $("#recoveryDuration").textContent = "—";
+    $("#recoveryDurationFoot").textContent = "No post-breach recovery period was observed";
+    $("#p95DaysBelowBuffer").textContent = "—";
+    $("#p95ConsecutiveBreach").textContent = "—";
+  } else {
+    $("#recoveryProbability").textContent = percentage(recovery.recovery_probability_given_breach);
+    $("#recoveryProbabilityFoot").textContent = `${recovery.paths_recovered_by_horizon.toLocaleString("en-IN")} of ${breachedPaths.toLocaleString("en-IN")} breached paths recovered by the horizon`;
+    $("#recoveryDuration").textContent = recovery.median_days_to_recovery_after_first_breach === null
+      ? "Not observed"
+      : `${recovery.median_days_to_recovery_after_first_breach.toFixed(1)} days`;
+    $("#recoveryDurationFoot").textContent = recovery.median_days_to_recovery_after_first_breach === null
+      ? "No breached path returned to the policy floor"
+      : "Median elapsed days from first breach to first recovery";
+    $("#p95DaysBelowBuffer").textContent = `${recovery.p95_days_below_buffer_given_breach.toFixed(1)} days`;
+    $("#p95ConsecutiveBreach").textContent = `${recovery.p95_max_consecutive_breach_days.toFixed(1)} days`;
+  }
   $("#baseBreach").textContent = percentage(base.buffer_breach_probability);
   $("#stressBreach").textContent = percentage(stress.buffer_breach_probability);
   $("#stressShortfall").textContent = money(stress.expected_buffer_shortfall, currency);

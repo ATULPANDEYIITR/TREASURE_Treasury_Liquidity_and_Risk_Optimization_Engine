@@ -34,7 +34,7 @@
   <main class="page-shell">
     <section class="hero" id="overview">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.2</span></div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> LIQUIDITY &amp; RISK WORKBENCH <span class="eyebrow-version">ENGINE 1.3</span></div>
         <h1>See the liquidity risk<br><em>before it reaches you.</em></h1>
         <p>Model cash-flow uncertainty, pressure-test adverse conditions and size the reserve that balances resilience with carry cost.</p>
       </div>
@@ -78,6 +78,34 @@
         <div class="metric-top"><span>MEDIAN MINIMUM CASH</span><span class="metric-icon">⌗</span></div>
         <div class="metric-value" id="medianMinimum">—</div>
         <div class="metric-foot">Low-watermark across paths</div>
+      </article>
+    </section>
+
+    <section class="section-heading recovery-heading">
+      <div><span class="section-index">01 / RECOVERY INTELLIGENCE</span><h2>Liquidity recovery dynamics</h2></div>
+      <span class="section-note">CONDITIONAL ON BUFFER BREACH</span>
+    </section>
+
+    <section class="metric-grid recovery-grid" aria-label="Liquidity buffer recovery indicators">
+      <article class="metric-card metric-primary">
+        <div class="metric-top"><span>RECOVERY PROBABILITY</span><span class="metric-icon">↗</span></div>
+        <div class="metric-value" id="recoveryProbability">—</div>
+        <div class="metric-foot" id="recoveryProbabilityFoot">Share of breached paths recovering within the horizon</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>MEDIAN TIME TO RECOVERY</span><span class="metric-icon">⌁</span></div>
+        <div class="metric-value" id="recoveryDuration">—</div>
+        <div class="metric-foot" id="recoveryDurationFoot">Elapsed days after the first buffer breach</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>P95 DAYS BELOW BUFFER</span><span class="metric-icon">◷</span></div>
+        <div class="metric-value" id="p95DaysBelowBuffer">—</div>
+        <div class="metric-foot">Total days below the policy floor, among breached paths</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>P95 CONSECUTIVE BREACH</span><span class="metric-icon">▥</span></div>
+        <div class="metric-value" id="p95ConsecutiveBreach">—</div>
+        <div class="metric-foot">Longest continuous period below the policy floor</div>
       </article>
     </section>
 

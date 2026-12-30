@@ -1,6 +1,6 @@
 # Advanced risk analytics
 
-TREASURE 1.1.0 adds decision-support views on top of its base Monte Carlo liquidity forecast. The additional metrics are deterministic for a fixed assumptions payload and seed.
+TREASURE 1.3.0 adds decision-support views on top of its base Monte Carlo liquidity forecast. The additional metrics are deterministic for a fixed assumptions payload and seed.
 
 ## Scenario library
 
@@ -24,6 +24,23 @@ Each path stores the first day its cash balance falls below the minimum cash buf
 - Cash P05, median, P95, and cumulative buffer-breach probability at standard day buckets.
 
 The ladder is clipped to the configured horizon. It does not interpolate values beyond the forecast horizon.
+
+## Buffer recovery and breach duration (1.3.0)
+
+The engine tracks each path's total number of days below the configured minimum cash buffer, its longest uninterrupted below-buffer spell, and the first later day that returns to or above the buffer after the first breach. A recovery on the day immediately after the first breach has an elapsed recovery delay of one day. A path that breaches and does not recover before the forecast ends is right-censored for recovery time; it is not assigned an artificial recovery duration.
+
+The `survival.recovery` object contains:
+
+| Field | Definition |
+|---|---|
+| `paths_with_buffer_breach` | Number of simulated paths that crossed below the minimum cash buffer at least once. |
+| `paths_recovered_by_horizon` | Breached paths that returned to or above the buffer at least once after the first breach. |
+| `recovery_probability_given_breach` | Recovered paths divided by breached paths; `null` when no path breached. |
+| `median_days_to_recovery_after_first_breach` | Median elapsed days from first breach to first recovery, among paths that recovered; `null` when none recovered. |
+| `p95_days_below_buffer_given_breach` | 95th percentile of total below-buffer days among breached paths. |
+| `p95_max_consecutive_breach_days` | 95th percentile of each breached path's longest consecutive below-buffer spell. |
+
+The recovery probability is conditional on breach, not an unconditional liquidity-survival probability. The first-recovery measure does not require the path to remain above the floor afterward. Total below-buffer days continue to count any later re-breaches. If no path breaches, the conditional duration and probability fields are `null`, not zero. Treat these outputs as model diagnostics and validate flow assumptions and recovery mechanics before operational use.
 
 ## Policy guardrails
 

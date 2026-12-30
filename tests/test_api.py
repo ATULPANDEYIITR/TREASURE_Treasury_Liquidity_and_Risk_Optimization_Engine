@@ -15,7 +15,7 @@ class ApiDispatchTests(unittest.TestCase):
         status, body = dispatch_api("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["version"], "1.3.0")
 
     def test_unknown_endpoint(self) -> None:
         status, body = dispatch_api("/api/does-not-exist")
@@ -44,7 +44,7 @@ class ApiDispatchTests(unittest.TestCase):
             "horizon_days": 5, "simulations": 100, "actual_cash": [44_000_000] * 5,
         })
         self.assertEqual(status, 200)
-        self.assertEqual(body["model_version"], "1.2.0")
+        self.assertEqual(body["model_version"], "1.3.0")
         self.assertEqual(body["sample_size"], 5)
         self.assertEqual(body["forecast_source"], "current_seeded_model_simulation")
         self.assertIn("rmse", body["metrics"])
@@ -83,6 +83,17 @@ class ApiDispatchTests(unittest.TestCase):
         status, body = dispatch_api("/api/backtest", {"horizon_days": 5, "simulations": 100})
         self.assertEqual(status, 400)
         self.assertIn("actual_cash", body["details"])
+
+    def test_simulation_endpoint_includes_liquidity_recovery_metrics(self) -> None:
+        status, body = dispatch_api("/api/simulate", {
+            "horizon_days": 4, "simulations": 100,
+        })
+        self.assertEqual(status, 200)
+        recovery = body["base"]["survival"]["recovery"]
+        self.assertIn("recovery_probability_given_breach", recovery)
+        self.assertIn("median_days_to_recovery_after_first_breach", recovery)
+        self.assertIn("p95_days_below_buffer_given_breach", recovery)
+        self.assertIn("p95_max_consecutive_breach_days", recovery)
 
     def test_optimization_endpoint_returns_selected_reserve(self) -> None:
         status, body = dispatch_api("/api/optimize", {
@@ -127,7 +138,7 @@ class HttpIntegrationTests(unittest.TestCase):
         with urlopen(self.base_url + "/api/health", timeout=3) as response:
             body = json.loads(response.read().decode("utf-8"))
             self.assertEqual(body["status"], "ok")
-        self.assertEqual(body["version"], "1.2.0")
+        self.assertEqual(body["version"], "1.3.0")
 
     def test_json_api_rejects_unsupported_content_type(self) -> None:
         request = Request(self.base_url + "/api/simulate", data=b"{}", headers={"Content-Type": "text/plain"}, method="POST")

@@ -154,7 +154,7 @@ def run_backtest(
         status = "coverage_review"
 
     return {
-        "model_version": "1.2.0",
+        "model_version": "1.3.0",
         "currency": currency,
         "forecast_source": forecast_source,
         "sample_size": sample_size,

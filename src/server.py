@@ -60,7 +60,7 @@ def dispatch_api(path: str, payload: Any = None) -> tuple[int, dict[str, Any]]:
 
 
 class TreasuryRequestHandler(BaseHTTPRequestHandler):
-    server_version = "TREASURE/1.2.0"
+    server_version = "TREASURE/1.3.0"
     sys_version = ""
 
     def log_message(self, format: str, *args: Any) -> None:

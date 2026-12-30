@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-12-30: Liquidity recovery analytics
+
+- Added path-level total days below the minimum cash buffer and longest consecutive breach duration.
+- Added first post-breach recovery timing and recovery probability conditional on a path breaching the policy floor.
+- Exposed recovery diagnostics in the simulation API and a dedicated responsive dashboard section, including explicit not-applicable states.
+- Added deterministic engine and API regression tests for recovered, unrecovered, and no-breach paths.
+- Advanced the package, API server, and dashboard version to 1.3.0.
+
 ## 1.0.0 — 2026-12-24
 
 - Replaced the initialization placeholder with a validated treasury liquidity model.

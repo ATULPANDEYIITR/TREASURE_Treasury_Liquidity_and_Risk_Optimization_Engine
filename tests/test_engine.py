@@ -72,6 +72,62 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(all(day <= 8 for day in result["first_buffer_breach_days"]))
         self.assertEqual(result["public"]["buffer_breach_probability"], 1.0)
 
+    def test_breach_duration_is_reported_when_paths_never_recover(self) -> None:
+        assumptions = TreasuryAssumptions.from_mapping({
+            "opening_cash": 100_000,
+            "minimum_cash_buffer": 99_000,
+            "daily_inflow": 10_000,
+            "daily_outflow": 20_000,
+            "inflow_volatility": 0.0,
+            "outflow_volatility": 0.0,
+            "horizon_days": 8,
+            "simulations": 100,
+        })
+        recovery = simulate_scenario(assumptions)["public"]["survival"]["recovery"]
+        self.assertEqual(recovery["paths_with_buffer_breach"], 100)
+        self.assertEqual(recovery["paths_recovered_by_horizon"], 0)
+        self.assertEqual(recovery["recovery_probability_given_breach"], 0.0)
+        self.assertIsNone(recovery["median_days_to_recovery_after_first_breach"])
+        self.assertEqual(recovery["p95_days_below_buffer_given_breach"], 8.0)
+        self.assertEqual(recovery["p95_max_consecutive_breach_days"], 8.0)
+
+    def test_recovery_probability_and_duration_are_reported(self) -> None:
+        assumptions = TreasuryAssumptions.from_mapping({
+            "opening_cash": 100.0,
+            "minimum_cash_buffer": 100.0,
+            "daily_inflow": 100.0,
+            "daily_outflow": 100.0,
+            "inflow_volatility": 1.5,
+            "outflow_volatility": 1.5,
+            "horizon_days": 5,
+            "simulations": 200,
+            "seed": 0,
+        })
+        recovery = simulate_scenario(assumptions)["public"]["survival"]["recovery"]
+        self.assertGreater(recovery["paths_with_buffer_breach"], 0)
+        self.assertGreater(recovery["paths_recovered_by_horizon"], 0)
+        self.assertGreaterEqual(recovery["recovery_probability_given_breach"], 0.0)
+        self.assertLessEqual(recovery["recovery_probability_given_breach"], 1.0)
+        self.assertGreaterEqual(recovery["median_days_to_recovery_after_first_breach"], 1.0)
+        self.assertLessEqual(recovery["p95_days_below_buffer_given_breach"], 5.0)
+
+    def test_recovery_fields_are_not_applicable_when_no_path_breaches(self) -> None:
+        assumptions = TreasuryAssumptions.from_mapping({
+            "opening_cash": 100.0,
+            "minimum_cash_buffer": 0.0,
+            "daily_inflow": 100.0,
+            "daily_outflow": 1.0,
+            "inflow_volatility": 0.0,
+            "outflow_volatility": 0.0,
+            "horizon_days": 5,
+            "simulations": 100,
+        })
+        recovery = simulate_scenario(assumptions)["public"]["survival"]["recovery"]
+        self.assertEqual(recovery["paths_with_buffer_breach"], 0)
+        self.assertIsNone(recovery["recovery_probability_given_breach"])
+        self.assertIsNone(recovery["p95_days_below_buffer_given_breach"])
+        self.assertIsNone(recovery["p95_max_consecutive_breach_days"])
+
     def test_daily_samples_can_be_skipped_for_risk_probes(self) -> None:
         result = simulate_scenario(self.assumptions, collect_daily=False, retain_samples=False)
         self.assertEqual(result["public"]["daily_percentiles"], [])

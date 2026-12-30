@@ -80,6 +80,9 @@ def simulate_scenario(
     minimum_cash: list[float] = []
     first_buffer_breach_days: list[int] = []
     first_insolvency_days: list[int] = []
+    days_below_buffer_samples: list[int] = []
+    max_consecutive_breach_samples: list[int] = []
+    days_to_recovery_samples: list[int] = []
 
     idiosyncratic_loading_in = sqrt(1.0 - SYSTEMIC_INFLOW_LOADING**2)
     idiosyncratic_loading_out = sqrt(1.0 - SYSTEMIC_OUTFLOW_LOADING**2)
@@ -90,6 +93,10 @@ def simulate_scenario(
         low_watermark = balance
         first_buffer_breach = censored_day
         first_insolvency = censored_day
+        path_days_below_buffer = 0
+        current_breach_streak = 0
+        max_consecutive_breach = 0
+        days_to_recovery: int | None = None
         for day in range(1, assumptions.horizon_days + 1):
             systemic_shock = rng.gauss(0.0, 1.0)
             inflow_shock = (
@@ -104,8 +111,17 @@ def simulate_scenario(
             outflow = outflow_multiplier * exp(outflow_mu + outflow_sigma * outflow_shock)
             balance += inflow - outflow
             low_watermark = min(low_watermark, balance)
-            if first_buffer_breach == censored_day and balance < assumptions.minimum_cash_buffer:
-                first_buffer_breach = day
+            if balance < assumptions.minimum_cash_buffer:
+                if first_buffer_breach == censored_day:
+                    first_buffer_breach = day
+                path_days_below_buffer += 1
+                current_breach_streak += 1
+                max_consecutive_breach = max(max_consecutive_breach, current_breach_streak)
+            else:
+                current_breach_streak = 0
+                if first_buffer_breach != censored_day and days_to_recovery is None:
+                    # Recovery is the first later day that closes at or above the policy floor.
+                    days_to_recovery = day - first_buffer_breach
             if first_insolvency == censored_day and balance < 0.0:
                 first_insolvency = day
             if collect_daily:
@@ -114,6 +130,10 @@ def simulate_scenario(
         minimum_cash.append(low_watermark)
         first_buffer_breach_days.append(first_buffer_breach)
         first_insolvency_days.append(first_insolvency)
+        days_below_buffer_samples.append(path_days_below_buffer)
+        max_consecutive_breach_samples.append(max_consecutive_breach)
+        if days_to_recovery is not None:
+            days_to_recovery_samples.append(days_to_recovery)
 
     shortfalls = [max(0.0, assumptions.minimum_cash_buffer - low) for low in minimum_cash]
     tail_count = max(1, ceil(len(shortfalls) * 0.05))
@@ -121,6 +141,28 @@ def simulate_scenario(
     breach_count = sum(day <= assumptions.horizon_days for day in first_buffer_breach_days)
     insolvency_count = sum(day <= assumptions.horizon_days for day in first_insolvency_days)
     no_breach_count = assumptions.simulations - breach_count
+    breached_indexes = [
+        index for index, breach_day in enumerate(first_buffer_breach_days)
+        if breach_day <= assumptions.horizon_days
+    ]
+    breached_days_below = [days_below_buffer_samples[index] for index in breached_indexes]
+    breached_max_streaks = [max_consecutive_breach_samples[index] for index in breached_indexes]
+    recovery_metrics = {
+        "paths_with_buffer_breach": breach_count,
+        "paths_recovered_by_horizon": len(days_to_recovery_samples),
+        "recovery_probability_given_breach": (
+            round(len(days_to_recovery_samples) / breach_count, 6) if breach_count else None
+        ),
+        "median_days_to_recovery_after_first_breach": (
+            round(percentile(days_to_recovery_samples, 0.50), 2) if days_to_recovery_samples else None
+        ),
+        "p95_days_below_buffer_given_breach": (
+            round(percentile(breached_days_below, 0.95), 2) if breached_days_below else None
+        ),
+        "p95_max_consecutive_breach_days": (
+            round(percentile(breached_max_streaks, 0.95), 2) if breached_max_streaks else None
+        ),
+    }
 
     daily_percentiles: list[dict[str, float | int]] = []
     liquidity_ladder: list[dict[str, float | int]] = []
@@ -173,6 +215,7 @@ def simulate_scenario(
             "p95_days_to_buffer_breach": round(survival_p95, 2),
             "no_breach_by_horizon_probability": round(no_breach_count / assumptions.simulations, 6),
             "right_censored_day": censored_day,
+            "recovery": recovery_metrics,
         },
         "daily_percentiles": daily_percentiles,
         "liquidity_ladder": liquidity_ladder,
@@ -194,7 +237,7 @@ def run_analysis(assumptions: TreasuryAssumptions) -> dict[str, Any]:
     policy_stress = simulate_scenario(assumptions, stressed=True, scenario_name="policy_stress")
     advanced = run_advanced_analytics(assumptions, base, policy_stress)
     return {
-        "model_version": "1.2.0",
+        "model_version": "1.3.0",
         "currency": assumptions.currency,
         "assumptions": assumptions.to_dict(),
         "base": base["public"],

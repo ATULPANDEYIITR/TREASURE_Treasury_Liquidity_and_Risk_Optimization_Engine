@@ -1,6 +1,6 @@
 # TREASURE — Treasury Liquidity & Risk Optimization Engine
 
-**TREASURE 1.2.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, and evaluating incremental liquidity reserves. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
+**TREASURE 1.3.0** is a self-contained treasury decision-support workbench for projecting daily cash positions, testing adverse flow conditions, evaluating incremental liquidity reserves, and measuring post-breach recovery. It combines a reproducible Monte Carlo engine, a stress-case cost frontier, a small JSON API, and a responsive browser dashboard.
 
 > **Important:** TREASURE is an illustrative planning model. It is not a bank-connectivity product, accounting ledger, payment execution system, regulated capital model, investment recommendation, or guarantee of future liquidity. Validate assumptions and outputs independently before operational or financial use.
 
@@ -9,12 +9,12 @@
 - **Liquidity forecast:** simulate daily cash paths from opening cash, expected inflows/outflows, volatility, and a selected horizon.
 - **Risk snapshot:** estimate ending-cash percentiles, minimum-cash percentiles, policy-buffer breach probability, insolvency probability, expected buffer shortfall, and 95th-percentile shortfall.
 - **Stress testing:** evaluate policy stress, severe liquidity squeeze, inflow disruption, and outflow spike using common random numbers for comparable scenario attribution.
-- **Liquidity survival:** estimate first buffer-breach and insolvency days, right-censored survival horizons, and a 1/7/14/30/60/90-day liquidity ladder (clipped to the chosen horizon).
+- **Liquidity survival and recovery:** estimate first buffer-breach and insolvency days, right-censored survival horizons, recovery probability conditional on breach, time to first recovery, total days below the buffer, consecutive breach duration, and a 1/7/14/30/60/90-day liquidity ladder (clipped to the chosen horizon).
 - **Policy monitoring:** test severe-scenario breach probability, insolvency probability, and target survival probability against configurable guardrails.
 - **Reverse stress testing:** use a deterministic bisection search to approximate the smallest joint inflow haircut/outflow multiplier that reaches the configured buffer-breach limit.
 - **Reserve optimization:** evaluate a configurable grid of additional cash reserves and select the lowest modeled combination of reserve carry cost and expected stressed funding cost.
 - **Historical forecast backtesting:** compare actual daily closing cash with archived P05/median/P95 forecasts; measure MAE, RMSE, forecast bias, MAPE/sMAPE, P95 absolute error, 90% interval coverage, pinball loss, and lower/upper exceptions.
-- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, forecast-template download, backtesting diagnostics, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
+- **Interactive dashboard:** responsive dark UI, SVG liquidity range chart, recovery diagnostics, scenario matrix, policy guardrail monitor, reverse-stress readout, liquidity ladder, reserve frontier, forecast-template download, backtesting diagnostics, INR/USD/EUR/GBP/AED/SGD display formatting, and multi-section CSV export.
 - **Local JSON API:** health, simulation, reserve optimization, and backtesting endpoints.
 - **Lightweight delivery:** Python standard library only; no database, API key, external data feed, or third-party Python package required.
 
@@ -101,7 +101,7 @@ Accepts a JSON object containing any subset of the assumptions below. Omitted va
 }
 ```
 
-Returns `base` and `stress` scenario summaries, a four-case `scenarios` matrix, `risk_controls`, `reverse_stress`, daily 5th/50th/95th percentile cash points, the liquidity ladder, survival statistics, validated assumptions, model version, and methodology note.
+Returns `base` and `stress` scenario summaries, a four-case `scenarios` matrix, `risk_controls`, `reverse_stress`, daily 5th/50th/95th percentile cash points, the liquidity ladder, survival statistics, nested `survival.recovery` diagnostics, validated assumptions, model version, and methodology note.
 
 ### `POST /api/optimize`
 
@@ -152,6 +152,8 @@ The advanced risk layer evaluates four explicitly named scenarios: configured po
 
 The severe-liquidity case is checked against three configurable controls: maximum buffer-breach probability, maximum insolvency probability, and minimum survival probability through the required survival day. If the chosen forecast horizon is shorter than the requested survival period, that check is marked **not assessed** and fails closed rather than passing on incomplete evidence.
 
+The base-case survival response also includes **buffer recovery diagnostics**. These show the share of breached paths that return to or above the minimum cash buffer by the horizon, median elapsed days from the first breach to the first recovery, the 95th-percentile total days below the buffer, and the 95th-percentile longest consecutive breach spell. These duration statistics are conditional on paths that breach; recovery is the first return above the floor, not proof of sustained future liquidity.
+
 The reverse-stress solver holds random shocks and flow volatility fixed while increasing the inflow haircut and outflow multiplier together. A bisection search finds an approximate minimum severity multiplier at which the buffer-breach limit is reached. This is a reproducible sensitivity threshold, not a probability forecast or a full reverse-stress governance exercise.
 
 The liquidity ladder reports cash percentiles and cumulative breach probability at standard day buckets, clipped to the selected forecast horizon. The expanded CSV export includes daily forecast rows, ladder rows, and scenario rows.
@@ -179,7 +181,7 @@ python -m compileall -q main.py src tests
 python -m unittest discover -s tests -v
 ```
 
-The test suite covers input validation and policy bounds, deterministic simulation, first-breach timing, survival/ladder metrics, multi-scenario evaluation, reverse-stress reproducibility, policy checks, reserve-frontier selection, backtest validation and error metrics, archived-forecast interval coverage, API dispatch, local HTTP routes, and security headers.
+The test suite covers input validation and policy bounds, deterministic simulation, first-breach timing, breach duration and recovery edge cases, survival/ladder metrics, multi-scenario evaluation, reverse-stress reproducibility, policy checks, reserve-frontier selection, backtest validation and error metrics, archived-forecast interval coverage, API dispatch, local HTTP routes, and security headers.
 
 GitHub Actions runs compile checks and the test suite on Python 3.11, 3.12, and 3.13 for pushes and pull requests targeting `main`.
 
