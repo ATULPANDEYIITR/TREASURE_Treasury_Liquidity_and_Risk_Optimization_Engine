@@ -4,7 +4,7 @@
 
 TREASURE 1.2.0 historical forecast validation/backtesting remains published on the default branch `main` in commit `a9713425f5f94ee7552001427cd5a4786958c11c`. The pre-backtesting state is preserved on `backup-before-backtesting` at commit `b3253db5857f06108a91c4752fed708627025c16`; the earlier pre-advanced state remains on `backup-before-advanced-risk`.
 
-TREASURE 1.3.0 post-breach recovery analytics is under review on `feat/treasure-liquidity-recovery-analytics` in draft PR #3. Engine and deterministic regression coverage were committed as `fa174bcc84f37409ae517c66935dc9c23300db7a`; the engine/test matrix completed successfully in Actions run `52674889938` on Python 3.11, 3.12, and 3.13. Dashboard/API contract and version updates were committed as `e8a325f8e937085da62b9a65e5bd480c9f4e6707`; its Actions run `52674991743` was queued at the time of this log. The branch remains separate from `main` and PR #3 is intentionally not merged.
+TREASURE 1.3.0 post-breach recovery analytics is implemented on `feat/treasure-liquidity-recovery-analytics` in draft PR #3. The engine/recovery tests, dashboard/API updates, documentation, CI/version assertion corrections, and backtest report version alignment are separated into five commits. The final branch head is `51c4dfca0f1135337f6e2b0aba76b558a1e53169`. GitHub Actions run `52675269185` completed successfully on Python 3.11, 3.12, and 3.13; every matrix job passed source compilation, `node --check web/app.js`, and the full 69-test suite. Earlier runs exposed stale version expectations and a hard-coded backtest report version; both were corrected before the successful run. The branch remains five commits ahead of `main`, with PR #3 intentionally open as a draft and not merged.
 
 ## Completed in 1.0.0
 
@@ -56,7 +56,8 @@ TREASURE 1.3.0 post-breach recovery analytics is under review on `feat/treasure-
 
 - Advanced-risk commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` passed its hosted three-version matrix.
 - The 1.2.0 feature commit `c7a81fbce037190c18f096a9c885fbf91c6656e9` completed GitHub Actions run `51504775900` successfully. Python 3.11, 3.12, and 3.13 all passed, including source compilation and the full test suite.
-- The follow-up progress-log commit's Actions run `51504821241` and the final 1.2.0 verification-log commit's run `51504874313` both completed successfully on Python 3.11, 3.12, and 3.13.
+- The 1.3.0 recovery branch head `51c4dfca0f1135337f6e2b0aba76b558a1e53169` completed GitHub Actions run `52675269185` successfully. All Python 3.11, 3.12, and 3.13 jobs passed source compilation, dashboard JavaScript syntax validation with Node, and all 69 unit/HTTP tests.
+- Earlier 1.3.0 CI runs caught stale version assertions and the backtesting module's hard-coded 1.2.0 model label. Both were corrected and the full matrix passed on the later commit.
 - The workflow uses per-commit concurrency, `cancel-in-progress: false`, and a 15-minute job timeout.
 
 ## Remaining blockers
@@ -68,7 +69,7 @@ TREASURE 1.3.0 post-breach recovery analytics is under review on `feat/treasure-
 
 ## Next steps
 
-1. Complete CI and review for 1.3.0 recovery analytics, then merge only after all required checks pass.
+1. Complete review for PR #3; merge only after an independent review and required repository checks.
 2. Perform fresh clone-based README verification in an environment with outbound GitHub access.
 3. Add rolling-origin model validation only after the forecast-vintage data, date perimeter, privacy boundary, and validation protocol are agreed.
 4. Add a production data adapter only after the data owner, source schema, currency/perimeter controls, and deployment target are approved.
