@@ -2,7 +2,9 @@
 
 ## Current development state
 
-TREASURE 1.2.0 historical forecast validation/backtesting is published on the default branch `main` in commit `c7a81fbce037190c18f096a9c885fbf91c6656e9`. GitHub confirms the commit is the branch head and the expected repository tree is present. The pre-backtesting state is preserved on `backup-before-backtesting` at commit `b3253db5857f06108a91c4752fed708627025c16`; the earlier pre-advanced state remains on `backup-before-advanced-risk`.
+TREASURE 1.2.0 historical forecast validation/backtesting remains published on the default branch `main` in commit `a9713425f5f94ee7552001427cd5a4786958c11c`. The pre-backtesting state is preserved on `backup-before-backtesting` at commit `b3253db5857f06108a91c4752fed708627025c16`; the earlier pre-advanced state remains on `backup-before-advanced-risk`.
+
+TREASURE 1.3.0 post-breach recovery analytics is under review on `feat/treasure-liquidity-recovery-analytics` in draft PR #3. Engine and deterministic regression coverage were committed as `fa174bcc84f37409ae517c66935dc9c23300db7a`; the engine/test matrix completed successfully in Actions run `52674889938` on Python 3.11, 3.12, and 3.13. Dashboard/API contract and version updates were committed as `e8a325f8e937085da62b9a65e5bd480c9f4e6707`; its Actions run `52674991743` was queued at the time of this log. The branch remains separate from `main` and PR #3 is intentionally not merged.
 
 ## Completed in 1.0.0
 
@@ -54,7 +56,7 @@ TREASURE 1.2.0 historical forecast validation/backtesting is published on the de
 
 - Advanced-risk commit `5a8c838e1ba320a9f79ed7d10b5112a70a1439f0` passed its hosted three-version matrix.
 - The 1.2.0 feature commit `c7a81fbce037190c18f096a9c885fbf91c6656e9` completed GitHub Actions run `51504775900` successfully. Python 3.11, 3.12, and 3.13 all passed, including source compilation and the full test suite.
-- The subsequent progress-log commit has a separate Actions run `51504821241`; its Python 3.11, 3.12, and 3.13 jobs were queued at the latest check. The feature code matrix is green; the final documentation-only commit's CI remains pending.
+- The follow-up progress-log commit's Actions run `51504821241` and the final 1.2.0 verification-log commit's run `51504874313` both completed successfully on Python 3.11, 3.12, and 3.13.
 - The workflow uses per-commit concurrency, `cancel-in-progress: false`, and a 15-minute job timeout.
 
 ## Remaining blockers
@@ -66,6 +68,7 @@ TREASURE 1.2.0 historical forecast validation/backtesting is published on the de
 
 ## Next steps
 
-1. Verify the 1.2.0 Python 3.11/3.12/3.13 hosted Actions matrix and fix any genuine failure without weakening tests.
+1. Complete CI and review for 1.3.0 recovery analytics, then merge only after all required checks pass.
 2. Perform fresh clone-based README verification in an environment with outbound GitHub access.
-3. Add any production data adapter or rolling-origin model validation only after the data owner, schema, date perimeter, privacy boundary, and deployment target are agreed.
+3. Add rolling-origin model validation only after the forecast-vintage data, date perimeter, privacy boundary, and validation protocol are agreed.
+4. Add a production data adapter only after the data owner, source schema, currency/perimeter controls, and deployment target are approved.
